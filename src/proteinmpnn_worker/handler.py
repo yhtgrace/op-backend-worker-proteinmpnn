@@ -302,8 +302,8 @@ class ProteinMPNNHandler(AbstractModel):
         elif args.output_type == "generate":
             fasta_filepath = result_dir / "seqs" / f"{args.job_id}.fa"
 
-            recs = fasta_filepath.read_text().splitlines()
             # skip the first one which is the pdb sequence
+            recs = fasta_filepath.read_text().splitlines()[2:]
             for i in range(0, len(recs), 2):
                 header = recs[i][1:]
                 sequence = recs[i + 1]
