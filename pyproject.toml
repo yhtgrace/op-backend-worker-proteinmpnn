@@ -1,0 +1,76 @@
+[project]
+authors = [{ name = "Mark Gee", email = "markgee@openprotein.ai" }]
+dynamic = ["version"]
+dependencies = [
+  "model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton",
+]
+name = "proteinmpnn-worker"
+requires-python = ">= 3.12, < 3.13"
+
+[build-system]
+build-backend = "hatchling.build"
+requires = ["hatchling", "hatch-vcs"]
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64"]
+
+[tool.pixi.pypi-dependencies]
+proteinmpnn-worker = { path = ".", editable = true }
+
+[tool.pixi.target.osx-arm64.pypi-dependencies]
+torch = { version = ">=2.7.0", index = "https://download.pytorch.org/whl/cpu" }
+
+[tool.pixi.feature.dev.pypi-dependencies]
+watchfiles = ">=1.0"
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+dev = { features = ["dev"], solve-group = "default" }
+
+[tool.pixi.tasks]
+run = """
+echo "Starting nginx" && \
+    pkill nginx; nginx -c $PWD/config/serve/config/nginx.conf && \
+echo "Clone repos" && \
+    rm -rf ProteinMPNN && \
+    git clone https://github.com/dauparas/ProteinMPNN.git && cd ProteinMPNN && \
+    git checkout 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57 && \
+    cd .. && \
+echo "Starting triton" && \
+    tritonserver \
+    --model-repository=$PWD/models
+"""
+
+[dependency-groups]
+dev = ["pytest>=8.3.5,<9", "ipykernel>=6.29.5,<7"]
+
+[tool.pixi.feature.dev.tasks]
+postinstall = "python -m ipykernel install --user --name proteinmpnn-worker"
+dev = """
+echo "Starting nginx" && \
+    pkill nginx; nginx -c $PWD/config/serve/config/nginx.conf && \
+echo "Clone repos" && \
+    rm -rf ProteinMPNN && \
+    git clone https://github.com/dauparas/ProteinMPNN.git && cd ProteinMPNN && \
+    git checkout 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57 && \
+    cd .. && \
+echo "Starting triton" && \
+watchfiles \
+    --sigkill-timeout 10 \
+    --sigint-timeout 10 \
+    "tritonserver \
+    --model-repository=$PWD/models" \
+    /app/**/*.py
+"""
+
+[tool.pytest.ini_options]
+pythonpath = [
+  ".",
+]
