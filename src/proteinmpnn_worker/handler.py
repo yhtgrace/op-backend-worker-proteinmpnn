@@ -289,6 +289,7 @@ class ProteinMPNNHandler(AbstractModel):
                     result_dir / "score_only" / f"{args.job_id}_fasta_{i}.npz"
                 )
                 scores = np.load(str(npz_filepath))["score"]
+                scores = ",".join([str(score) for score in scores])
                 results.append(
                     SequenceResult(
                         model_id=self.model_id,

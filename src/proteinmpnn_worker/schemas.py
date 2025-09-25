@@ -69,8 +69,7 @@ class ProteinMPNNArgs:
 
     tie_positions: Optional[List[List[int]]] = None
 
-    score_only: bool = False
-    input_sequences: Optional[List[str]] = None  # if score_only=True
+    input_sequences: Optional[List[str]] = None  # if output_type == score
 
     probabilities_output_mode: ProbabilitiesOutputMode = ProbabilitiesOutputMode.NONE
 
