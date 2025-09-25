@@ -48,6 +48,7 @@ FROM base AS run
 
 COPY models /app/models
 COPY --from=build /app/.pixi /app/.pixi
+COPY --from=build /app/pyproject.toml /app/pyproject.toml
 COPY --from=stub-build /app/python_backend/build/triton_python_backend_stub /app/models/proteinmpnn
 
 # need nginx for the cloudevent headers to return
