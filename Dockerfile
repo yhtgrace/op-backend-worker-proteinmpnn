@@ -47,10 +47,11 @@ RUN pixi global install cmake; \
 FROM base AS run
 
 COPY models /app/models
+COPY --from=stub-build /app/python_backend/build/triton_python_backend_stub /app/models/proteinmpnn
 COPY --from=build /app/.pixi /app/.pixi
 COPY --from=build /app/pyproject.toml /app/pyproject.toml
 COPY --from=build /app/pixi.lock /app/pixi.lock
-COPY --from=stub-build /app/python_backend/build/triton_python_backend_stub /app/models/proteinmpnn
+COPY --from=build /app/src /app/src
 
 # need nginx for the cloudevent headers to return
 RUN pixi global install nginx
