@@ -1,6 +1,6 @@
 [project]
 authors = [{ name = "Mark Gee", email = "markgee@openprotein.ai" }]
-dynamic = ["version"]
+version = "0.1.0"
 dependencies = [
   "model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton",
 ]
@@ -9,10 +9,7 @@ requires-python = ">= 3.12, < 3.13"
 
 [build-system]
 build-backend = "hatchling.build"
-requires = ["hatchling", "hatch-vcs"]
-
-[tool.hatch.version]
-source = "vcs"
+requires = ["hatchling"]
 
 [tool.hatch.metadata]
 allow-direct-references = true

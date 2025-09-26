@@ -1487,8 +1487,8 @@ packages:
   requires_python: '>=3.9'
 - pypi: ./
   name: proteinmpnn-worker
-  version: 0.1.dev0+d20250925
-  sha256: e64f0dd526d9b2df51850b192fd9ed9291845e4640e9d50fff623383ecc2c7ec
+  version: 0.1.0
+  sha256: d5db63d548a33cf805d6e679e79a72276b0afa363e365d695c4cbba6b61d072f
   requires_dist:
   - model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton
   requires_python: '>=3.12,<3.13'

@@ -21,7 +21,6 @@ RUN --mount=type=cache,target=/root/.cache/rattler/cache \
     pixi install --frozen --skip proteinmpnn-worker
 
 COPY src /app/src
-COPY .git /app/.git
 
 RUN --mount=type=cache,target=/root/.cache/rattler/cache \
     --mount=type=secret,id=git-credentials \
@@ -44,14 +43,10 @@ RUN pixi global install cmake; \
     cmake -DTRITON_ENABLE_GPU=ON -DTRITON_BACKEND_REPO_TAG=r${TRITON_VERSION} -DTRITON_COMMON_REPO_TAG=r${TRITON_VERSION} -DTRITON_CORE_REPO_TAG=r${TRITON_VERSION} -DCMAKE_INSTALL_PREFIX:PATH=`pwd`/install -DCMAKE_POLICY_VERSION_MINIMUM=3.5 .. && \
     make triton-python-backend-stub
 
-FROM base AS run
+FROM build AS run
 
 COPY models /app/models
 COPY --from=stub-build /app/python_backend/build/triton_python_backend_stub /app/models/proteinmpnn
-COPY --from=build /app/.pixi /app/.pixi
-COPY --from=build /app/pyproject.toml /app/pyproject.toml
-COPY --from=build /app/pixi.lock /app/pixi.lock
-COPY --from=build /app/src /app/src
 
 # need nginx for the cloudevent headers to return
 RUN pixi global install nginx
