@@ -3,6 +3,7 @@
 import gc
 import json
 import subprocess
+from enum import Enum
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -186,7 +187,14 @@ class ProteinMPNNHandler(AbstractModel):
             "--out_folder",
             str(result_dir),
         ]
-        pmpnn_command += ["--model_name", args.model_name.value]
+        pmpnn_command += [
+            "--model_name",
+            (
+                args.model_name.value
+                if isinstance(args.model_name, Enum)
+                else args.model_name
+            ),
+        ]
         if args.ca_only:
             pmpnn_command += ["--ca_only", "true"]
         if args.soluble_model:
