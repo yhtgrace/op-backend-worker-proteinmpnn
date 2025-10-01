@@ -327,7 +327,7 @@ class ProteinMPNNHandler(AbstractModel):
                         sequence=sequence,
                         output=metadata["score"],
                         output_type="generate",
-                        prefix=f"{args.job_id}/{args.start_index + i}",
+                        prefix=f"{args.job_id}/{args.start_index + i//2}",
                     )
                 )
 
