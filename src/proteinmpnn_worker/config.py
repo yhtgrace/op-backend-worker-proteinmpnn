@@ -8,3 +8,4 @@ CE_TYPE_PREFIX = os.getenv("RESULT_PROCESSOR_CE_TYPE", default="ai.openprotein.f
 CE_SOURCE = os.getenv(
     "RESULT_PROCESSOR_CE_SOURCE", default="openprotein.ai/proteinmpnn-worker"
 )
+ARTIFACTS_DIR = os.getenv("ARTIFACTS_DIR", default=".")

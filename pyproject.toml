@@ -45,6 +45,9 @@ echo "Starting triton" && \
     --model-repository=$PWD/models
 """
 
+[tool.pixi.dependencies]
+gemmi = ">=0.7.3,<0.8"
+
 [dependency-groups]
 dev = ["pytest>=8.3.5,<9", "ipykernel>=6.29.5,<7"]
 

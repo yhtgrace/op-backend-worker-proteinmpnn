@@ -7,6 +7,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Iterator
 
+import fsspec
+import gemmi
 import numpy as np
 from modelcore.base import AbstractModel
 
@@ -29,6 +31,7 @@ class ProteinMPNNHandler(AbstractModel):
         self.logger.info(f"initializing model {model_id}")
         self.dtype = None
         self._initialized = False
+        self.fs, self.fs_root = fsspec.core.url_to_fs(config.ARTIFACTS_DIR)
         self.logger.info("ProteinMPNN model initialized")
 
     def setup(self, device):
@@ -37,19 +40,101 @@ class ProteinMPNNHandler(AbstractModel):
         self.device = device
         self._initialized = True
 
+    def _parse_structure_defaults(
+        self, structure: gemmi.Structure, args: ProteinMPNNArgs
+    ) -> None:
+        """Parse structure to set default values for args if not already set.
+        
+        Uses X-masked residues in the input structure to determine:
+        - chains_to_design: chains containing X residues
+        - fixed_positions: non-X positions per chain
+        - ca_only: whether structure only has CA atoms
+        """
+        # Use first model only
+        if len(structure) == 0:
+            return
+        
+        model = structure[0]
+        
+        # Track chains with X residues and their fixed positions
+        chains_with_x = {}
+        has_full_backbone = False
+        
+        for chain in model:
+            polymer = chain.get_polymer()
+            if not polymer:
+                continue
+                
+            chain_id = chain.name
+            x_positions = []
+            fixed_positions = []
+            
+            # Check atoms to determine if we have full backbone
+            for residue in polymer:
+                # Check for full backbone atoms (N, CA, C, O)
+                backbone_atoms = {'N', 'CA', 'C', 'O'}
+                found_atoms = {atom.name for atom in residue}
+                if backbone_atoms.issubset(found_atoms):
+                    has_full_backbone = True
+                
+                # Check if residue is masked with X (which becomes UNK in CIF)
+                # Note: gemmi.expand_one_letter_sequence converts 'X' -> 'UNK'
+                if residue.name == 'UNK':
+                    x_positions.append(residue.seqid.num)
+                else:
+                    fixed_positions.append(residue.seqid.num)
+            
+            # Only track chains that have X residues
+            if x_positions:
+                chains_with_x[chain_id] = fixed_positions
+        
+        # Set defaults only if not already provided
+        if args.chains_to_design is None and chains_with_x:
+            args.chains_to_design = list(chains_with_x.keys())
+            self.logger.info(
+                f"[{args.id}] Auto-detected chains_to_design: {args.chains_to_design}"
+            )
+        
+        if args.fixed_positions is None and chains_with_x:
+            # Order fixed_positions to match chains_to_design
+            if args.chains_to_design:
+                args.fixed_positions = [
+                    chains_with_x.get(chain_id, []) 
+                    for chain_id in args.chains_to_design
+                ]
+                self.logger.info(
+                    f"[{args.id}] Auto-detected fixed_positions for chains {args.chains_to_design}"
+                )
+        
+        if args.ca_only is False:  # Only auto-detect if not explicitly set to True
+            # If we never found full backbone atoms, assume CA-only
+            if not has_full_backbone:
+                args.ca_only = True
+                self.logger.info(f"[{args.id}] Auto-detected ca_only mode")
+
     def preprocess(self, data: dict[str, Any]) -> tuple[ProteinMPNNArgs, Path]:
         # Get and set up the msas
         args = ProteinMPNNArgs.from_kwargs(**data)
         self.logger.info(f"[{args.id}] Got request for {args.n_sequences}")
 
-        result_dir = Path("/results").joinpath(args.id)
+        result_dir = Path("results").joinpath(args.id)
         result_dir.mkdir(parents=True, exist_ok=True)
 
         # TODO handle conversion if passing cif
         input_pdbs_folder_path = result_dir / "pdbs"
         input_pdbs_folder_path.mkdir(exist_ok=True)
         input_pdb_file_path = input_pdbs_folder_path / f"{args.job_id}.pdb"
-        input_pdb_file_path.write_text(args.structure_text)
+
+        # retrieve query
+        with self.fs.open(args.query_path) as f:
+            input_pdb_file_path.write_bytes(f.read())
+
+        # parse from query
+        structure = gemmi.read_structure(str(input_pdb_file_path))
+        structure.name = Path(input_pdb_file_path).stem
+        
+        # Parse structure to set default values if not provided
+        self._parse_structure_defaults(structure, args)
 
         # run parse to get jsonl - useful for chains_to_design / fixed_positions
         parse_command = [
@@ -93,9 +178,9 @@ class ProteinMPNNHandler(AbstractModel):
             assign_proc = subprocess.Popen(
                 assign_command,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,  # You can separate stderr if needed
-                text=True,  # Decodes bytes to str automatically
-                bufsize=1,  # Line-buffered
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
             )
             assert assign_proc.stdout is not None
             for line in assign_proc.stdout:

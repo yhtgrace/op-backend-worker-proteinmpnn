@@ -28,7 +28,7 @@ class ProteinMPNNArgs:
     # Required
     id: str  # batch id for logging
     job_id: str  # job id to save all sequences under if generate
-    structure_text: str  # text of pdb
+    query_path: str  # path to query
     output_type: Literal["generate", "score"] = "generate"
 
     # generate start index
