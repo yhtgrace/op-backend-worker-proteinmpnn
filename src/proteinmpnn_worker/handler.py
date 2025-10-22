@@ -281,9 +281,9 @@ class ProteinMPNNHandler(AbstractModel):
             ),
         ]
         if args.ca_only:
-            pmpnn_command += ["--ca_only", "true"]
+            pmpnn_command += ["--ca_only"]
         if args.soluble_model:
-            pmpnn_command += ["--soluble_model", "true"]
+            pmpnn_command += ["--use_soluble_model"]
         if args.output_type == "score":
             if args.sequences is None:
                 raise ValueError("Expected sequences to score")
