@@ -187,7 +187,7 @@ class ProteinMPNNHandler(AbstractModel):
                 str(result_dir / "parsed_pdbs.jsonl"),
                 "--output_path",
                 str(result_dir / "assigned_pdbs.jsonl"),
-                "--chains_list",
+                "--chain_list",
                 " ".join(args.chains_to_design),
             ]
             assign_proc = subprocess.Popen(
@@ -219,7 +219,7 @@ class ProteinMPNNHandler(AbstractModel):
                 str(result_dir / "parsed_pdbs.jsonl"),
                 "--output_path",
                 str(result_dir / "fixed_pdbs.jsonl"),
-                "--chains_list",
+                "--chain_list",
                 " ".join(args.chains_to_design),
                 "--position_list",
                 ",".join(
@@ -255,7 +255,7 @@ class ProteinMPNNHandler(AbstractModel):
                 str(result_dir / "parsed_pdbs.jsonl"),
                 "--output_path",
                 str(result_dir / "tied_pdbs.jsonl"),
-                "--chains_list",
+                "--chain_list",
                 " ".join(args.chains_to_design),
                 "--position_list",
                 ",".join(
