@@ -123,23 +123,28 @@ class ProteinMPNNHandler(AbstractModel):
         input_pdbs_folder_path = result_dir / "pdbs"
         input_pdbs_folder_path.mkdir(exist_ok=True)
         input_pdb_file_path = input_pdbs_folder_path / f"{args.job_id}.pdb"
+        args.query_path = args.query_path.replace(
+            ".npz", ".cif"
+        )  # look for cif instead
 
         # retrieve query (could be CIF or PDB)
         with self.fs.open(f"{self.fs_root}/{args.query_path}") as f:
             query_content = f.read()
-        
+
         # Read structure (gemmi auto-detects format)
         # Write to temp file first since gemmi needs a file path
         temp_query_path = result_dir / f"temp_query{Path(args.query_path).suffix}"
         temp_query_path.write_bytes(query_content)
-        
+
         structure = gemmi.read_structure(str(temp_query_path))
         structure.name = args.job_id
-        
+
         # Convert to PDB format (ProteinMPNN requires PDB)
         # Use minimal options to write only CRYST1 and coordinates
-        structure.write_pdb(str(input_pdb_file_path), gemmi.PdbWriteOptions(minimal=True))
-        
+        structure.write_pdb(
+            str(input_pdb_file_path), gemmi.PdbWriteOptions(minimal=True)
+        )
+
         # Clean up temp file
         temp_query_path.unlink()
 
