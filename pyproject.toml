@@ -2,7 +2,9 @@
 authors = [{ name = "Mark Gee", email = "markgee@openprotein.ai" }]
 version = "0.1.0"
 dependencies = [
+  "gemmi>=0.7.3,<0.8",
   "model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton",
+  "openprotein-vault @ git+https://github.com/OpenProteinAI/openprotein-vault@ba79011deb897c19bf0a372217d7126a6241fa64",
 ]
 name = "proteinmpnn-worker"
 requires-python = ">= 3.12, < 3.13"
@@ -24,9 +26,6 @@ proteinmpnn-worker = { path = ".", editable = true }
 [tool.pixi.target.osx-arm64.pypi-dependencies]
 torch = { version = ">=2.7.0", index = "https://download.pytorch.org/whl/cpu" }
 
-[tool.pixi.feature.dev.pypi-dependencies]
-watchfiles = ">=1.0"
-
 [tool.pixi.environments]
 default = { solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
@@ -45,11 +44,12 @@ echo "Starting triton" && \
     --model-repository=$PWD/models
 """
 
-[tool.pixi.dependencies]
-gemmi = ">=0.7.3,<0.8"
-
 [dependency-groups]
-dev = ["pytest>=8.3.5,<9", "ipykernel>=6.29.5,<7"]
+dev = [
+  "pytest>=8.3.5,<9",
+  "ipykernel>=6.29.5,<7",
+  "watchfiles>=0.1.0"
+]
 
 [tool.pixi.feature.dev.tasks]
 postinstall = "python -m ipykernel install --user --name proteinmpnn-worker"
