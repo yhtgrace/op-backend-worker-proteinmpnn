@@ -11,7 +11,7 @@ import fsspec
 import gemmi
 import numpy as np
 from modelcore.base import AbstractModel
-from vault.model import Model
+from openprotein import MolecularComplex
 
 from proteinmpnn_worker import config
 from proteinmpnn_worker.results import GenerateResult, SequenceResult
@@ -41,7 +41,9 @@ class ProteinMPNNHandler(AbstractModel):
         self.device = device
         self._initialized = True
 
-    def _parse_query_model_defaults(self, model: Model, args: ProteinMPNNArgs) -> None:
+    def _parse_query_model_defaults(
+        self, model: MolecularComplex, args: ProteinMPNNArgs
+    ) -> None:
         """Parse structure to set default values for args if not already set.
 
         Uses X-masked residues in the input structure to determine:
@@ -120,7 +122,8 @@ class ProteinMPNNHandler(AbstractModel):
         temp_query_path = result_dir / f"temp_query{Path(args.query_path).suffix}"
         temp_query_path.write_bytes(query_content)
 
-        model = Model.from_filepath(str(temp_query_path))
+        model = MolecularComplex.from_filepath(str(temp_query_path))
+        args.query_model = model
 
         # Convert to PDB format (ProteinMPNN requires PDB)
         # Use minimal options to write only CRYST1 and coordinates
@@ -396,12 +399,25 @@ class ProteinMPNNHandler(AbstractModel):
             recs = fasta_filepath.read_text().splitlines()[2:]
             for i in range(0, len(recs), 2):
                 header = recs[i][1:]
-                sequence = recs[i + 1]
-                sequence = sequence.replace("/", ":")
+                designed_sequence = recs[i + 1]
+                designed_sequence = designed_sequence.replace("/", ":")
                 metadata = {
                     k.strip(): v.strip()
                     for k, v in (part.split("=", 1) for part in header.split(","))
                 }
+                designed_chain_ids: list[str] = [
+                    id.strip() for id in metadata["designed_chains"][1:-1].split(",")
+                ]
+                designed_sequences: list[str] = designed_sequence.split(":")
+                assert len(designed_chain_ids) == len(designed_sequences)
+                assert args.query_model is not None
+                designed_proteins = args.query_model.proteins
+                for chain_id, seq in zip(designed_chain_ids, designed_sequences):
+                    designed_proteins[chain_id].sequence = seq.encode()
+                # assemble final sequence
+                sequence = ":".join(
+                    [p.sequence.decode() for p in designed_proteins.values()]
+                )
                 results.append(
                     GenerateResult(
                         model_id=self.model_id,

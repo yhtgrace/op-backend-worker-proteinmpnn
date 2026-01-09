@@ -4,7 +4,7 @@ version = "0.1.0"
 dependencies = [
   "gemmi>=0.7.3,<0.8",
   "model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton",
-  "openprotein-vault @ git+https://github.com/OpenProteinAI/openprotein-vault@94a0cf189c85f71116a7aef145876166fa3b469e"
+  "openprotein-python @ git+https://github.com/OpenProteinAI/openprotein-python-private@b5c743f0daeab7d658a10ec272ce1cd87ae5e029"
 ]
 name = "proteinmpnn-worker"
 requires-python = ">= 3.12, < 3.13"
