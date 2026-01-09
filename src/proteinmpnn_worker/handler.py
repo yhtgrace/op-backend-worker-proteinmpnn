@@ -405,7 +405,8 @@ class ProteinMPNNHandler(AbstractModel):
                 id.strip().strip("'")
                 for id in batch_metadata["designed_chains"][1:-1].split(",")
             ]
-            for i in range(2, len(recs), 2):
+            recs = recs[2:]
+            for i in range(0, len(recs), 2):
                 header = recs[i][1:]
                 designed_sequence = recs[i + 1]
                 designed_sequence = designed_sequence.replace("/", ":")
