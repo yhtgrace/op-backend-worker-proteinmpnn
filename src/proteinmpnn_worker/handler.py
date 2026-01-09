@@ -395,20 +395,26 @@ class ProteinMPNNHandler(AbstractModel):
         elif args.output_type == "generate":
             fasta_filepath = result_dir / "seqs" / f"{args.job_id}.fa"
 
-            # skip the first one which is the pdb sequence
+            recs = fasta_filepath.read_text().splitlines()
+            header = recs[0][1:]
+            batch_metadata = {
+                k.strip(): v.strip()
+                for k, v in (part.split("=", 1) for part in header.split(",")[1:])
+            }
+            designed_chain_ids: list[str] = [
+                id.strip().strip("'")
+                for id in batch_metadata["designed_chains"][1:-1].split(",")
+            ]
             recs = fasta_filepath.read_text().splitlines()[2:]
-            for i in range(0, len(recs), 2):
+            for i in range(2, len(recs), 2):
                 header = recs[i][1:]
                 designed_sequence = recs[i + 1]
                 designed_sequence = designed_sequence.replace("/", ":")
+                designed_sequences: list[str] = designed_sequence.split(":")
                 metadata = {
                     k.strip(): v.strip()
                     for k, v in (part.split("=", 1) for part in header.split(","))
                 }
-                designed_chain_ids: list[str] = [
-                    id.strip() for id in metadata["designed_chains"][1:-1].split(",")
-                ]
-                designed_sequences: list[str] = designed_sequence.split(":")
                 assert len(designed_chain_ids) == len(designed_sequences)
                 assert args.query_model is not None
                 designed_proteins = args.query_model.proteins
