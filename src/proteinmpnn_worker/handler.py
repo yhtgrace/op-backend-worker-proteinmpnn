@@ -405,7 +405,6 @@ class ProteinMPNNHandler(AbstractModel):
                 id.strip().strip("'")
                 for id in batch_metadata["designed_chains"][1:-1].split(",")
             ]
-            recs = fasta_filepath.read_text().splitlines()[2:]
             for i in range(2, len(recs), 2):
                 header = recs[i][1:]
                 designed_sequence = recs[i + 1]
