@@ -419,7 +419,9 @@ class ProteinMPNNHandler(AbstractModel):
                 assert args.query_model is not None
                 designed_proteins = args.query_model.proteins
                 for chain_id, seq in zip(designed_chain_ids, designed_sequences):
-                    designed_proteins[chain_id].sequence = seq.encode()
+                    p = designed_proteins[chain_id]
+                    p.sequence = seq.encode()
+                    designed_proteins[chain_id] = p
                 # assemble final sequence
                 sequence = ":".join(
                     [p.sequence.decode() for p in designed_proteins.values()]
