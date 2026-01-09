@@ -6,10 +6,10 @@ FROM $BASE_IMG AS base
 
 WORKDIR /app
 
+ENV PATH=$PATH:/root/.pixi/bin
+
 RUN curl -fsSL https://pixi.sh/install.sh | sh && \
     pixi self-update --version 0.62.2
-
-ENV PATH=$PATH:/root/.pixi/bin
 
 FROM base AS build
 
