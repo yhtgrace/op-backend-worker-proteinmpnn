@@ -424,7 +424,10 @@ class ProteinMPNNHandler(AbstractModel):
                     designed_proteins[chain_id] = p
                 # assemble final sequence
                 sequence = ":".join(
-                    [p.sequence.decode() for p in designed_proteins.values()]
+                    [
+                        designed_proteins[chain_id].sequence.decode()
+                        for chain_id in sorted(designed_proteins.keys()
+                    ]
                 )
                 results.append(
                     GenerateResult(
