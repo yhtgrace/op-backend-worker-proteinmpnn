@@ -11,6 +11,7 @@ import fsspec
 import gemmi
 import numpy as np
 from modelcore.base import AbstractModel
+from openprotein import MolecularComplex
 
 from proteinmpnn_worker import config
 from proteinmpnn_worker.results import GenerateResult, SequenceResult
@@ -40,8 +41,8 @@ class ProteinMPNNHandler(AbstractModel):
         self.device = device
         self._initialized = True
 
-    def _parse_structure_defaults(
-        self, structure: gemmi.Structure, args: ProteinMPNNArgs
+    def _parse_query_model_defaults(
+        self, model: MolecularComplex, args: ProteinMPNNArgs
     ) -> None:
         """Parse structure to set default values for args if not already set.
 
@@ -50,39 +51,23 @@ class ProteinMPNNHandler(AbstractModel):
         - fixed_positions: non-X positions per chain
         - ca_only: whether structure only has CA atoms
         """
-        # Use first model only
-        if len(structure) == 0:
-            return
-
-        model = structure[0]
-
         # Track chains with X residues and their fixed positions
         chains_with_x = {}
         has_full_backbone = False
 
-        for chain in model:
-            polymer = chain.get_polymer()
-            if not polymer:
-                continue
-
-            chain_id = chain.name
+        for chain_id, protein in model.proteins.items():
             x_positions = []
             fixed_positions = []
 
-            # Check atoms to determine if we have full backbone
-            for residue in polymer:
-                # Check for full backbone atoms (N, CA, C, O)
-                backbone_atoms = {"N", "CA", "C", "O"}
-                found_atoms = {atom.name for atom in residue}
-                if backbone_atoms.issubset(found_atoms):
-                    has_full_backbone = True
-
-                # Check if residue is masked with X (which becomes UNK in CIF)
-                # Note: gemmi.expand_one_letter_sequence converts 'X' -> 'UNK'
-                if residue.name == "UNK":
-                    x_positions.append(residue.seqid.num)
+            # check if is all backbone atoms is nan
+            has_full_backbone = not np.all(
+                np.isnan(protein.coordinates[:, [0, 1, 2, 4]])
+            )
+            for i, residue in enumerate(protein.sequence.decode()):
+                if residue == "X":
+                    x_positions.append(i)
                 else:
-                    fixed_positions.append(residue.seqid.num)
+                    fixed_positions.append(i)
 
             # Only track chains that have X residues
             if x_positions:
@@ -106,11 +91,12 @@ class ProteinMPNNHandler(AbstractModel):
                     f"[{args.id}] Auto-detected fixed_positions for chains {args.chains_to_design}"
                 )
 
-        if args.ca_only is False:  # Only auto-detect if not explicitly set to True
-            # If we never found full backbone atoms, assume CA-only
-            if not has_full_backbone:
-                args.ca_only = True
-                self.logger.info(f"[{args.id}] Auto-detected ca_only mode")
+        # TODO: see how well ca_only works vs regular on ca_only structures before auto-detect
+        # if args.ca_only is False:  # Only auto-detect if not explicitly set to True
+        #     # If we never found full backbone atoms, assume CA-only
+        #     if not has_full_backbone:
+        #         args.ca_only = True
+        #         self.logger.info(f"[{args.id}] Auto-detected ca_only mode")
 
     def preprocess(self, data: dict[str, Any]) -> tuple[ProteinMPNNArgs, Path]:
         # Get and set up the msas
@@ -136,20 +122,18 @@ class ProteinMPNNHandler(AbstractModel):
         temp_query_path = result_dir / f"temp_query{Path(args.query_path).suffix}"
         temp_query_path.write_bytes(query_content)
 
-        structure = gemmi.read_structure(str(temp_query_path))
-        structure.name = args.job_id
+        model = MolecularComplex.from_filepath(str(temp_query_path))
+        args.query_model = model
 
         # Convert to PDB format (ProteinMPNN requires PDB)
         # Use minimal options to write only CRYST1 and coordinates
-        structure.write_pdb(
-            str(input_pdb_file_path), gemmi.PdbWriteOptions(minimal=True)
-        )
+        input_pdb_file_path.write_text(model.make_pdb_string())
 
         # Clean up temp file
         temp_query_path.unlink()
 
         # Parse structure to set default values if not provided
-        self._parse_structure_defaults(structure, args)
+        self._parse_query_model_defaults(model, args)
 
         # run parse to get jsonl - useful for chains_to_design / fixed_positions
         parse_command = [
@@ -411,16 +395,40 @@ class ProteinMPNNHandler(AbstractModel):
         elif args.output_type == "generate":
             fasta_filepath = result_dir / "seqs" / f"{args.job_id}.fa"
 
-            # skip the first one which is the pdb sequence
-            recs = fasta_filepath.read_text().splitlines()[2:]
+            recs = fasta_filepath.read_text().splitlines()
+            header = recs[0][1:]
+            batch_metadata = {
+                k.strip(): v.strip()
+                for k, v in (part.split("=", 1) for part in header.split(",")[1:])
+            }
+            designed_chain_ids: list[str] = [
+                id.strip().strip("'")
+                for id in batch_metadata["designed_chains"][1:-1].split(",")
+            ]
+            recs = recs[2:]
             for i in range(0, len(recs), 2):
                 header = recs[i][1:]
-                sequence = recs[i + 1]
-                sequence = sequence.replace("/", ":")
+                designed_sequence = recs[i + 1]
+                designed_sequence = designed_sequence.replace("/", ":")
+                designed_sequences: list[str] = designed_sequence.split(":")
                 metadata = {
                     k.strip(): v.strip()
                     for k, v in (part.split("=", 1) for part in header.split(","))
                 }
+                assert len(designed_chain_ids) == len(designed_sequences)
+                assert args.query_model is not None
+                designed_proteins = args.query_model.proteins
+                for chain_id, seq in zip(designed_chain_ids, designed_sequences):
+                    p = designed_proteins[chain_id]
+                    p.sequence = seq.encode()
+                    designed_proteins[chain_id] = p
+                # assemble final sequence
+                sequence = ":".join(
+                    [
+                        designed_proteins[chain_id].sequence.decode()
+                        for chain_id in sorted(designed_proteins.keys())
+                    ]
+                )
                 results.append(
                     GenerateResult(
                         model_id=self.model_id,

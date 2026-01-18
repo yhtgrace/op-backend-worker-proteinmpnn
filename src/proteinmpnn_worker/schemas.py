@@ -3,6 +3,8 @@ from enum import Enum
 from inspect import signature
 from typing import Dict, List, Literal, Optional, Set
 
+from openprotein import MolecularComplex
+
 
 class ModelName(Enum):
     """Available ProteinMPNN model variants."""
@@ -29,6 +31,7 @@ class ProteinMPNNArgs:
     id: str  # batch id for logging
     job_id: str  # job id to save all sequences under if generate
     query_path: str  # path to query
+    query_model: MolecularComplex | None = None
     output_type: Literal["generate", "score"] = "generate"
 
     # generate start index
