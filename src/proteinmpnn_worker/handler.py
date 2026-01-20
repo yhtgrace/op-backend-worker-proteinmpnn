@@ -65,9 +65,9 @@ class ProteinMPNNHandler(AbstractModel):
             )
             for i, residue in enumerate(protein.sequence.decode()):
                 if residue == "X":
-                    x_positions.append(i)
+                    x_positions.append(i + 1)
                 else:
-                    fixed_positions.append(i)
+                    fixed_positions.append(i + 1)
 
             # Only track chains that have X residues
             if x_positions:
@@ -88,7 +88,7 @@ class ProteinMPNNHandler(AbstractModel):
                     for chain_id in args.chains_to_design
                 ]
                 self.logger.info(
-                    f"[{args.id}] Auto-detected fixed_positions for chains {args.chains_to_design}"
+                    f"[{args.id}] Auto-detected fixed_positions {args.fixed_positions}"
                 )
 
         # TODO: see how well ca_only works vs regular on ca_only structures before auto-detect
