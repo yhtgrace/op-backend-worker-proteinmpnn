@@ -184,57 +184,38 @@ class ProteinMPNNHandler(AbstractModel):
             validate_chains_exist(args.chains_to_design, parsed_chain_lengths)
 
         if args.fixed_positions is not None:
-            args.fixed_positions, dropped_positions, zero_based_converted_chains = (
-                normalize_design_positions(
-                    field_name="fixed_positions",
-                    chains_to_design=args.chains_to_design,
-                    per_chain_positions=args.fixed_positions,
-                    chain_lengths=parsed_chain_lengths,
-                    auto_filter_out_of_range=not fixed_positions_provided_by_user,
-                )
+            args.fixed_positions, dropped_positions = normalize_design_positions(
+                field_name="fixed_positions",
+                chains_to_design=args.chains_to_design,
+                per_chain_positions=args.fixed_positions,
+                chain_lengths=parsed_chain_lengths,
+                auto_filter_out_of_range=not fixed_positions_provided_by_user,
             )
             self.logger.info(
                 f"[{args.id}] Normalized fixed_positions: {args.fixed_positions}"
             )
-            if zero_based_converted_chains:
-                self.logger.warning(
-                    f"[{args.id}] Converted 0-based fixed_positions to 1-based for chain(s): {zero_based_converted_chains}"
-                )
             if dropped_positions:
                 self.logger.warning(
                     f"[{args.id}] Detected sequence-vs-structure drift; dropped out-of-range auto-fixed positions: {dropped_positions}"
                 )
 
         if args.tie_positions is not None:
-            args.tie_positions, _, zero_based_converted_chains = (
-                normalize_design_positions(
-                    field_name="tie_positions",
-                    chains_to_design=args.chains_to_design,
-                    per_chain_positions=args.tie_positions,
-                    chain_lengths=parsed_chain_lengths,
-                    auto_filter_out_of_range=False,
-                )
+            args.tie_positions, _ = normalize_design_positions(
+                field_name="tie_positions",
+                chains_to_design=args.chains_to_design,
+                per_chain_positions=args.tie_positions,
+                chain_lengths=parsed_chain_lengths,
+                auto_filter_out_of_range=False,
             )
             self.logger.info(
                 f"[{args.id}] Normalized tie_positions: {args.tie_positions}"
             )
-            if zero_based_converted_chains:
-                self.logger.warning(
-                    f"[{args.id}] Converted 0-based tie_positions to 1-based for chain(s): {zero_based_converted_chains}"
-                )
 
         if args.omit_aas_per_chain_position:
-            (
-                args.omit_aas_per_chain_position,
-                zero_based_converted_chains,
-            ) = normalize_omit_aas_per_chain_position(
+            args.omit_aas_per_chain_position = normalize_omit_aas_per_chain_position(
                 omit_aas_per_chain_position=args.omit_aas_per_chain_position,
                 chain_lengths=parsed_chain_lengths,
             )
-            if zero_based_converted_chains:
-                self.logger.warning(
-                    f"[{args.id}] Converted 0-based omit_aas_per_chain_position to 1-based for chain(s): {zero_based_converted_chains}"
-                )
 
         if args.aa_bias_per_position:
             validate_aa_bias_per_position(

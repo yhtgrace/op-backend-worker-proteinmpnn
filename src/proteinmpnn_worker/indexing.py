@@ -59,18 +59,8 @@ def _normalize_positions_for_chain(
     chain_length: int,
     positions: List[int],
     auto_filter_out_of_range: bool,
-) -> Tuple[List[int], List[int], bool]:
+) -> Tuple[List[int], List[int]]:
     normalized_positions = [int(position) for position in positions]
-    converted_from_zero_based = False
-
-    if normalized_positions and any(position == 0 for position in normalized_positions):
-        if all(0 <= position < chain_length for position in normalized_positions):
-            normalized_positions = [position + 1 for position in normalized_positions]
-            converted_from_zero_based = True
-        else:
-            raise ValueError(
-                f"{field_name}: chain={chain_id}, chain_length={chain_length}, invalid 0-based positions={normalized_positions}"
-            )
 
     out_of_range = [
         position
@@ -85,12 +75,12 @@ def _normalize_positions_for_chain(
                 for position in normalized_positions
                 if 1 <= position <= chain_length
             ]
-            return kept, out_of_range, converted_from_zero_based
+            return kept, out_of_range
         raise ValueError(
             f"{field_name}: chain={chain_id}, chain_length={chain_length}, out_of_range_positions={out_of_range}"
         )
 
-    return normalized_positions, [], converted_from_zero_based
+    return normalized_positions, []
 
 
 def normalize_design_positions(
@@ -100,7 +90,7 @@ def normalize_design_positions(
     per_chain_positions: List[List[int]],
     chain_lengths: Dict[str, int],
     auto_filter_out_of_range: bool = False,
-) -> Tuple[List[List[int]], Dict[str, List[int]], List[str]]:
+) -> Tuple[List[List[int]], Dict[str, List[int]]]:
     if chains_to_design is None:
         raise ValueError(
             f"Expected {field_name} to have chains_to_design specified with matching length"
@@ -114,10 +104,9 @@ def normalize_design_positions(
 
     normalized: List[List[int]] = []
     dropped_positions: Dict[str, List[int]] = {}
-    zero_based_converted_chains: List[str] = []
     for chain_id, positions in zip(chains_to_design, per_chain_positions):
         chain_length = chain_lengths[chain_id]
-        normalized_positions, dropped, converted_from_zero_based = (
+        normalized_positions, dropped = (
             _normalize_positions_for_chain(
                 field_name=field_name,
                 chain_id=chain_id,
@@ -129,18 +118,15 @@ def normalize_design_positions(
         normalized.append(normalized_positions)
         if dropped:
             dropped_positions[chain_id] = dropped
-        if converted_from_zero_based:
-            zero_based_converted_chains.append(chain_id)
 
-    return normalized, dropped_positions, zero_based_converted_chains
+    return normalized, dropped_positions
 
 
 def normalize_omit_aas_per_chain_position(
     *,
     omit_aas_per_chain_position: Dict[str, List[Tuple[List[int], str]]],
     chain_lengths: Dict[str, int],
-) -> Tuple[Dict[str, List[Tuple[List[int], str]]], List[str]]:
-    zero_based_converted_chains: List[str] = []
+) -> Dict[str, List[Tuple[List[int], str]]]:
     normalized_omit: Dict[str, List[Tuple[List[int], str]]] = {}
 
     for chain_id, entries in omit_aas_per_chain_position.items():
@@ -155,7 +141,7 @@ def normalize_omit_aas_per_chain_position(
                     f"omit_aas_per_chain_position: expected [positions, amino_acids], got {entry}"
                 )
             positions, amino_acids = entry
-            normalized_positions, dropped, converted_from_zero_based = (
+            normalized_positions, dropped = (
                 _normalize_positions_for_chain(
                     field_name="omit_aas_per_chain_position",
                     chain_id=chain_id,
@@ -168,12 +154,10 @@ def normalize_omit_aas_per_chain_position(
                 raise ValueError(
                     "omit_aas_per_chain_position: unexpected dropped positions during strict validation"
                 )
-            if converted_from_zero_based:
-                zero_based_converted_chains.append(chain_id)
             normalized_entries.append((normalized_positions, amino_acids))
         normalized_omit[chain_id] = normalized_entries
 
-    return normalized_omit, sorted(set(zero_based_converted_chains))
+    return normalized_omit
 
 
 def validate_aa_bias_per_position(

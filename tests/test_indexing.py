@@ -23,7 +23,7 @@ def test_load_parsed_chain_lengths_reads_seq_chain_lengths(tmp_path):
 
 
 def test_normalize_design_positions_accepts_valid_one_based_positions():
-    normalized, dropped, zero_based = normalize_design_positions(
+    normalized, dropped = normalize_design_positions(
         field_name="fixed_positions",
         chains_to_design=["A"],
         per_chain_positions=[[1, 3, 5]],
@@ -32,7 +32,6 @@ def test_normalize_design_positions_accepts_valid_one_based_positions():
 
     assert normalized == [[1, 3, 5]]
     assert dropped == {}
-    assert zero_based == []
 
 
 def test_normalize_design_positions_rejects_out_of_range_positions():
@@ -46,21 +45,18 @@ def test_normalize_design_positions_rejects_out_of_range_positions():
         )
 
 
-def test_normalize_design_positions_converts_zero_based_positions():
-    normalized, dropped, zero_based = normalize_design_positions(
-        field_name="tie_positions",
-        chains_to_design=["A"],
-        per_chain_positions=[[0, 1, 4]],
-        chain_lengths={"A": 5},
-    )
-
-    assert normalized == [[1, 2, 5]]
-    assert dropped == {}
-    assert zero_based == ["A"]
+def test_normalize_design_positions_rejects_zero_indexed_positions():
+    with pytest.raises(ValueError, match="out_of_range_positions=\\[0\\]"):
+        normalize_design_positions(
+            field_name="tie_positions",
+            chains_to_design=["A"],
+            per_chain_positions=[[0, 1, 4]],
+            chain_lengths={"A": 5},
+        )
 
 
 def test_normalize_design_positions_auto_filters_drifted_auto_positions():
-    normalized, dropped, zero_based = normalize_design_positions(
+    normalized, dropped = normalize_design_positions(
         field_name="fixed_positions",
         chains_to_design=["A"],
         per_chain_positions=[[1, 6, 2]],
@@ -70,17 +66,14 @@ def test_normalize_design_positions_auto_filters_drifted_auto_positions():
 
     assert normalized == [[1, 2]]
     assert dropped == {"A": [6]}
-    assert zero_based == []
 
 
-def test_normalize_omit_aas_per_chain_position_validates_and_converts_zero_based():
-    normalized, zero_based = normalize_omit_aas_per_chain_position(
-        omit_aas_per_chain_position={"A": [([0, 1], "GP")]},
-        chain_lengths={"A": 5},
-    )
-
-    assert normalized == {"A": [([1, 2], "GP")]}
-    assert zero_based == ["A"]
+def test_normalize_omit_aas_per_chain_position_rejects_zero_indexed_positions():
+    with pytest.raises(ValueError, match="out_of_range_positions=\\[0\\]"):
+        normalize_omit_aas_per_chain_position(
+            omit_aas_per_chain_position={"A": [([0, 1], "GP")]},
+            chain_lengths={"A": 5},
+        )
 
 
 def test_validate_aa_bias_per_position_rejects_rows_exceeding_chain_length():

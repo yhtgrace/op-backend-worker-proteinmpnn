@@ -4,7 +4,7 @@
 - Current focused regression coverage is in `tests/test_indexing.py`:
   - valid 1-based positions
   - out-of-range rejection
-  - zero-based conversion path
+  - zero-indexed rejection path
   - auto-detected fixed-position clipping
   - bounds checks for omit-aa and aa-bias maps
 

@@ -7,7 +7,7 @@
 - `fixed_positions` and `tie_positions` must align with `chains_to_design` length and chain order.
 - User-provided out-of-range positions raise `ValueError` with chain id, chain length, and offending positions.
 - Auto-detected `fixed_positions` are drift-tolerant: out-of-range positions are dropped with warning logs.
-- Compatibility conversion is accepted for zero-based indices when all provided positions for a chain are in `0..L-1`; converted to 1-based with warnings.
+- Zero-indexed positions are not supported; callers must provide 1-indexed positions.
 
 ## CLI Flag Wiring
 
