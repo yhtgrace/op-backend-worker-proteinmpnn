@@ -2,6 +2,7 @@
 
 import gc
 import json
+import re
 import subprocess
 from enum import Enum
 from pathlib import Path
@@ -403,10 +404,12 @@ class ProteinMPNNHandler(AbstractModel):
 
             recs = fasta_filepath.read_text().splitlines()
             header = recs[0][1:]
-            batch_metadata = {
-                k.strip(): v.strip()
-                for k, v in (part.split("=", 1) for part in header.split(",")[1:])
-            }
+            batch_metadata = {}
+            parts = header.split(", ", 1)[1]  # drop the UUID
+            d = {}
+            for m in re.finditer(r"(\w+)=((?:\[[^\]]*\]|[^,]+))", parts):
+                key, val = m.group(1), m.group(2).strip()
+                batch_metadata[key] = val
             designed_chain_ids: list[str] = [
                 id.strip().strip("'")
                 for id in batch_metadata["designed_chains"][1:-1].split(",")
