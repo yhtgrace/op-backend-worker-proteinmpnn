@@ -113,14 +113,15 @@ class ProteinMPNNHandler(AbstractModel):
         args.query_path = args.query_path.replace(
             ".npz", ".cif"
         )  # look for cif instead
-        # if getting from design, replace mmcif with query.cif
-        args.query_path = args.query_path.replace(
-            "mmcif", "design.cif"
-        )  # look for cif instead
 
         # retrieve query (could be CIF or PDB)
         with self.fs.open(f"{self.fs_root}/{args.query_path}") as f:
             query_content = f.read()
+
+        # if getting from design, replace mmcif with query.cif
+        args.query_path = args.query_path.replace(
+            "mmcif", "query.cif"
+        )  # look for cif instead
 
         # Read structure (gemmi auto-detects format)
         # Write to temp file first since gemmi needs a file path
