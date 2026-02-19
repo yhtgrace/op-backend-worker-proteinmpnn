@@ -15,6 +15,13 @@ from modelcore.base import AbstractModel
 from openprotein import MolecularComplex
 
 from proteinmpnn_worker import config
+from proteinmpnn_worker.indexing import (
+    load_parsed_chain_lengths,
+    normalize_design_positions,
+    normalize_omit_aas_per_chain_position,
+    validate_aa_bias_per_position,
+    validate_chains_exist,
+)
 from proteinmpnn_worker.results import GenerateResult, SequenceResult
 from proteinmpnn_worker.schemas import ProteinMPNNArgs
 
@@ -102,6 +109,7 @@ class ProteinMPNNHandler(AbstractModel):
     def preprocess(self, data: dict[str, Any]) -> tuple[ProteinMPNNArgs, Path]:
         # Get and set up the msas
         args = ProteinMPNNArgs.from_kwargs(**data)
+        fixed_positions_provided_by_user = data.get("fixed_positions") is not None
         self.logger.info(f"[{args.id}] Got request for {args.n_sequences}")
 
         result_dir = Path("results").joinpath(args.id)
@@ -166,6 +174,73 @@ class ProteinMPNNHandler(AbstractModel):
         for line in parse_proc.stdout:
             self.logger.info(f"[{args.id}] {line.rstrip()}")
         assert parse_proc.wait() == 0, "parse call failed"
+
+        parsed_chain_lengths = load_parsed_chain_lengths(result_dir / "parsed_pdbs.jsonl")
+        self.logger.info(
+            f"[{args.id}] Parsed chain lengths from parsed_pdbs.jsonl: {parsed_chain_lengths}"
+        )
+
+        if args.chains_to_design:
+            validate_chains_exist(args.chains_to_design, parsed_chain_lengths)
+
+        if args.fixed_positions is not None:
+            args.fixed_positions, dropped_positions, zero_based_converted_chains = (
+                normalize_design_positions(
+                    field_name="fixed_positions",
+                    chains_to_design=args.chains_to_design,
+                    per_chain_positions=args.fixed_positions,
+                    chain_lengths=parsed_chain_lengths,
+                    auto_filter_out_of_range=not fixed_positions_provided_by_user,
+                )
+            )
+            self.logger.info(
+                f"[{args.id}] Normalized fixed_positions: {args.fixed_positions}"
+            )
+            if zero_based_converted_chains:
+                self.logger.warning(
+                    f"[{args.id}] Converted 0-based fixed_positions to 1-based for chain(s): {zero_based_converted_chains}"
+                )
+            if dropped_positions:
+                self.logger.warning(
+                    f"[{args.id}] Detected sequence-vs-structure drift; dropped out-of-range auto-fixed positions: {dropped_positions}"
+                )
+
+        if args.tie_positions is not None:
+            args.tie_positions, _, zero_based_converted_chains = (
+                normalize_design_positions(
+                    field_name="tie_positions",
+                    chains_to_design=args.chains_to_design,
+                    per_chain_positions=args.tie_positions,
+                    chain_lengths=parsed_chain_lengths,
+                    auto_filter_out_of_range=False,
+                )
+            )
+            self.logger.info(
+                f"[{args.id}] Normalized tie_positions: {args.tie_positions}"
+            )
+            if zero_based_converted_chains:
+                self.logger.warning(
+                    f"[{args.id}] Converted 0-based tie_positions to 1-based for chain(s): {zero_based_converted_chains}"
+                )
+
+        if args.omit_aas_per_chain_position:
+            (
+                args.omit_aas_per_chain_position,
+                zero_based_converted_chains,
+            ) = normalize_omit_aas_per_chain_position(
+                omit_aas_per_chain_position=args.omit_aas_per_chain_position,
+                chain_lengths=parsed_chain_lengths,
+            )
+            if zero_based_converted_chains:
+                self.logger.warning(
+                    f"[{args.id}] Converted 0-based omit_aas_per_chain_position to 1-based for chain(s): {zero_based_converted_chains}"
+                )
+
+        if args.aa_bias_per_position:
+            validate_aa_bias_per_position(
+                aa_bias_per_position=args.aa_bias_per_position,
+                chain_lengths=parsed_chain_lengths,
+            )
 
         # run assign_chain
         if args.chains_to_design:
@@ -331,7 +406,7 @@ class ProteinMPNNHandler(AbstractModel):
             omit_AA_jsonl.write_text(
                 json.dumps({args.job_id: args.omit_aas_per_chain_position})
             )
-            pmpnn_command += ["--omit_AAs_jsonl", str(omit_AA_jsonl)]
+            pmpnn_command += ["--omit_AA_jsonl", str(omit_AA_jsonl)]
         if args.aa_bias_global:
             bias_AA_jsonl = result_dir / "bias_AA.jsonl"
             bias_AA_jsonl.write_text(json.dumps(args.aa_bias_global))
@@ -345,7 +420,7 @@ class ProteinMPNNHandler(AbstractModel):
         if args.pssm:
             pssm_jsonl = result_dir / "pssm.jsonl"
             pssm_jsonl.write_text(json.dumps({args.job_id: args.pssm}))
-            pmpnn_command += ["--bias_by_res_jsonl", str(pssm_jsonl)]
+            pmpnn_command += ["--pssm_jsonl", str(pssm_jsonl)]
         if args.pssm_multi:
             pmpnn_command += ["--pssm_multi", str(args.pssm_multi)]
         if args.pssm_threshold:
