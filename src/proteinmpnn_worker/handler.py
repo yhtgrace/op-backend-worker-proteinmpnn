@@ -109,8 +109,13 @@ class ProteinMPNNHandler(AbstractModel):
         input_pdbs_folder_path = result_dir / "pdbs"
         input_pdbs_folder_path.mkdir(exist_ok=True)
         input_pdb_file_path = input_pdbs_folder_path / f"{args.job_id}.pdb"
+        # if getting from prompt service, replace .npz in query_path
         args.query_path = args.query_path.replace(
             ".npz", ".cif"
+        )  # look for cif instead
+        # if getting from design, replace mmcif with query.cif
+        args.query_path = args.query_path.replace(
+            "mmcif", "design.cif"
         )  # look for cif instead
 
         # retrieve query (could be CIF or PDB)
