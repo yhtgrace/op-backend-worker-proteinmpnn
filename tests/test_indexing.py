@@ -4,6 +4,7 @@ import pytest
 
 from proteinmpnn_worker.indexing import (
     load_parsed_chain_lengths,
+    restore_designed_sequence_to_original_length,
     normalize_design_positions,
     normalize_omit_aas_per_chain_position,
     validate_aa_bias_per_position,
@@ -83,4 +84,25 @@ def test_validate_aa_bias_per_position_rejects_rows_exceeding_chain_length():
                 "A": [[0.1] * 21, [0.2] * 21, [0.3] * 21],
             },
             chain_lengths={"A": 2},
+        )
+
+
+def test_restore_designed_sequence_to_original_length_with_terminal_trim():
+    restored = restore_designed_sequence_to_original_length(
+        original_sequence="MNABCDEK",
+        parsed_sequence="ABCDE",
+        designed_sequence="QQQQQ",
+        chain_id="A",
+    )
+
+    assert restored == "MNQQQQQK"
+
+
+def test_restore_designed_sequence_to_original_length_rejects_unaligned_sequences():
+    with pytest.raises(ValueError, match="could not be aligned"):
+        restore_designed_sequence_to_original_length(
+            original_sequence="MNABCDEK",
+            parsed_sequence="VWXYZ",
+            designed_sequence="QQQQQ",
+            chain_id="A",
         )

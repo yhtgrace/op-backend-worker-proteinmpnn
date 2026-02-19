@@ -8,6 +8,7 @@
 - User-provided out-of-range positions raise `ValueError` with chain id, chain length, and offending positions.
 - Auto-detected `fixed_positions` are drift-tolerant: out-of-range positions are dropped with warning logs.
 - Zero-indexed positions are not supported; callers must provide 1-indexed positions.
+- During postprocess for generated outputs, designed chain sequences are restored to original query-chain length by aligning parsed chain sequences inside original chain sequences and reinserting any trimmed terminal residues.
 
 ## CLI Flag Wiring
 

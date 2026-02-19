@@ -42,6 +42,84 @@ def load_parsed_chain_lengths(parsed_pdbs_jsonl: Path) -> Dict[str, int]:
     return chain_lengths
 
 
+def load_parsed_chain_sequences(parsed_pdbs_jsonl: Path) -> Dict[str, str]:
+    """Load parsed chain sequences from parse_multiple_chains output."""
+    if not parsed_pdbs_jsonl.exists():
+        raise ValueError(f"Missing parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
+
+    first_record = None
+    for raw_line in parsed_pdbs_jsonl.read_text().splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        first_record = json.loads(line)
+        break
+
+    if first_record is None:
+        raise ValueError(f"Empty parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
+
+    chain_sequences: Dict[str, str] = {}
+    for key, value in first_record.items():
+        if not key.startswith("seq_chain_"):
+            continue
+        chain_id = key.removeprefix("seq_chain_")
+        if not isinstance(value, str):
+            raise ValueError(
+                f"Invalid parsed sequence for chain {chain_id}: expected string, got {type(value).__name__}"
+            )
+        chain_sequences[chain_id] = value
+
+    if not chain_sequences:
+        raise ValueError(
+            f"Unable to infer chain sequences from parsed_pdbs.jsonl: {parsed_pdbs_jsonl}"
+        )
+
+    return chain_sequences
+
+
+def _find_wildcard_subsequence(haystack: str, needle: str) -> int | None:
+    if len(needle) > len(haystack):
+        return None
+
+    for start in range(len(haystack) - len(needle) + 1):
+        if all(
+            h == n or h == "X" or n == "X"
+            for h, n in zip(haystack[start : start + len(needle)], needle)
+        ):
+            return start
+    return None
+
+
+def restore_designed_sequence_to_original_length(
+    *,
+    original_sequence: str,
+    parsed_sequence: str,
+    designed_sequence: str,
+    chain_id: str,
+) -> str:
+    """Reinsert terminal residues dropped by parse to match original length."""
+    if len(designed_sequence) == len(original_sequence):
+        return designed_sequence
+    if len(designed_sequence) != len(parsed_sequence):
+        raise ValueError(
+            f"Cannot restore chain {chain_id}: designed length {len(designed_sequence)} does not match parsed length {len(parsed_sequence)}"
+        )
+
+    start = _find_wildcard_subsequence(original_sequence, parsed_sequence)
+    if start is None:
+        raise ValueError(
+            f"Cannot restore chain {chain_id}: parsed sequence could not be aligned to original sequence"
+        )
+
+    end = start + len(parsed_sequence)
+    restored = original_sequence[:start] + designed_sequence + original_sequence[end:]
+    if len(restored) != len(original_sequence):
+        raise ValueError(
+            f"Cannot restore chain {chain_id}: restored length {len(restored)} != original length {len(original_sequence)}"
+        )
+    return restored
+
+
 def validate_chains_exist(chains: List[str], chain_lengths: Dict[str, int]) -> None:
     missing = [chain_id for chain_id in chains if chain_id not in chain_lengths]
     if missing:

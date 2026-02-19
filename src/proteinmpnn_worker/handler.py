@@ -17,8 +17,10 @@ from openprotein import MolecularComplex
 from proteinmpnn_worker import config
 from proteinmpnn_worker.indexing import (
     load_parsed_chain_lengths,
+    load_parsed_chain_sequences,
     normalize_design_positions,
     normalize_omit_aas_per_chain_position,
+    restore_designed_sequence_to_original_length,
     validate_aa_bias_per_position,
     validate_chains_exist,
 )
@@ -457,6 +459,9 @@ class ProteinMPNNHandler(AbstractModel):
 
         elif args.output_type == "generate":
             fasta_filepath = result_dir / "seqs" / f"{args.job_id}.fa"
+            parsed_chain_sequences = load_parsed_chain_sequences(
+                result_dir / "parsed_pdbs.jsonl"
+            )
 
             recs = fasta_filepath.read_text().splitlines()
             header = recs[0][1:]
@@ -485,6 +490,18 @@ class ProteinMPNNHandler(AbstractModel):
                 designed_proteins = args.query_model.proteins
                 for chain_id, seq in zip(designed_chain_ids, designed_sequences):
                     p = designed_proteins[chain_id]
+                    original_sequence = p.sequence.decode()
+                    if len(seq) != len(original_sequence):
+                        if chain_id not in parsed_chain_sequences:
+                            raise ValueError(
+                                f"Missing parsed sequence for designed chain {chain_id}"
+                            )
+                        seq = restore_designed_sequence_to_original_length(
+                            original_sequence=original_sequence,
+                            parsed_sequence=parsed_chain_sequences[chain_id],
+                            designed_sequence=seq,
+                            chain_id=chain_id,
+                        )
                     p.sequence = seq.encode()
                     designed_proteins[chain_id] = p
                 # assemble final sequence
