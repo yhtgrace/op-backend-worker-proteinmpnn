@@ -15,6 +15,15 @@ from modelcore.base import AbstractModel
 from openprotein import MolecularComplex
 
 from proteinmpnn_worker import config
+from proteinmpnn_worker.indexing import (
+    load_parsed_chain_lengths,
+    load_parsed_chain_sequences,
+    normalize_design_positions,
+    normalize_omit_aas_per_chain_position,
+    restore_designed_sequence_to_original_length,
+    validate_aa_bias_per_position,
+    validate_chains_exist,
+)
 from proteinmpnn_worker.results import GenerateResult, SequenceResult
 from proteinmpnn_worker.schemas import ProteinMPNNArgs
 
@@ -102,6 +111,7 @@ class ProteinMPNNHandler(AbstractModel):
     def preprocess(self, data: dict[str, Any]) -> tuple[ProteinMPNNArgs, Path]:
         # Get and set up the msas
         args = ProteinMPNNArgs.from_kwargs(**data)
+        fixed_positions_provided_by_user = data.get("fixed_positions") is not None
         self.logger.info(f"[{args.id}] Got request for {args.n_sequences}")
 
         result_dir = Path("results").joinpath(args.id)
@@ -166,6 +176,54 @@ class ProteinMPNNHandler(AbstractModel):
         for line in parse_proc.stdout:
             self.logger.info(f"[{args.id}] {line.rstrip()}")
         assert parse_proc.wait() == 0, "parse call failed"
+
+        parsed_chain_lengths = load_parsed_chain_lengths(result_dir / "parsed_pdbs.jsonl")
+        self.logger.info(
+            f"[{args.id}] Parsed chain lengths from parsed_pdbs.jsonl: {parsed_chain_lengths}"
+        )
+
+        if args.chains_to_design:
+            validate_chains_exist(args.chains_to_design, parsed_chain_lengths)
+
+        if args.fixed_positions is not None:
+            args.fixed_positions, dropped_positions = normalize_design_positions(
+                field_name="fixed_positions",
+                chains_to_design=args.chains_to_design,
+                per_chain_positions=args.fixed_positions,
+                chain_lengths=parsed_chain_lengths,
+                auto_filter_out_of_range=not fixed_positions_provided_by_user,
+            )
+            self.logger.info(
+                f"[{args.id}] Normalized fixed_positions: {args.fixed_positions}"
+            )
+            if dropped_positions:
+                self.logger.warning(
+                    f"[{args.id}] Detected sequence-vs-structure drift; dropped out-of-range auto-fixed positions: {dropped_positions}"
+                )
+
+        if args.tie_positions is not None:
+            args.tie_positions, _ = normalize_design_positions(
+                field_name="tie_positions",
+                chains_to_design=args.chains_to_design,
+                per_chain_positions=args.tie_positions,
+                chain_lengths=parsed_chain_lengths,
+                auto_filter_out_of_range=False,
+            )
+            self.logger.info(
+                f"[{args.id}] Normalized tie_positions: {args.tie_positions}"
+            )
+
+        if args.omit_aas_per_chain_position:
+            args.omit_aas_per_chain_position = normalize_omit_aas_per_chain_position(
+                omit_aas_per_chain_position=args.omit_aas_per_chain_position,
+                chain_lengths=parsed_chain_lengths,
+            )
+
+        if args.aa_bias_per_position:
+            validate_aa_bias_per_position(
+                aa_bias_per_position=args.aa_bias_per_position,
+                chain_lengths=parsed_chain_lengths,
+            )
 
         # run assign_chain
         if args.chains_to_design:
@@ -331,7 +389,7 @@ class ProteinMPNNHandler(AbstractModel):
             omit_AA_jsonl.write_text(
                 json.dumps({args.job_id: args.omit_aas_per_chain_position})
             )
-            pmpnn_command += ["--omit_AAs_jsonl", str(omit_AA_jsonl)]
+            pmpnn_command += ["--omit_AA_jsonl", str(omit_AA_jsonl)]
         if args.aa_bias_global:
             bias_AA_jsonl = result_dir / "bias_AA.jsonl"
             bias_AA_jsonl.write_text(json.dumps(args.aa_bias_global))
@@ -345,7 +403,7 @@ class ProteinMPNNHandler(AbstractModel):
         if args.pssm:
             pssm_jsonl = result_dir / "pssm.jsonl"
             pssm_jsonl.write_text(json.dumps({args.job_id: args.pssm}))
-            pmpnn_command += ["--bias_by_res_jsonl", str(pssm_jsonl)]
+            pmpnn_command += ["--pssm_jsonl", str(pssm_jsonl)]
         if args.pssm_multi:
             pmpnn_command += ["--pssm_multi", str(args.pssm_multi)]
         if args.pssm_threshold:
@@ -401,6 +459,9 @@ class ProteinMPNNHandler(AbstractModel):
 
         elif args.output_type == "generate":
             fasta_filepath = result_dir / "seqs" / f"{args.job_id}.fa"
+            parsed_chain_sequences = load_parsed_chain_sequences(
+                result_dir / "parsed_pdbs.jsonl"
+            )
 
             recs = fasta_filepath.read_text().splitlines()
             header = recs[0][1:]
@@ -429,6 +490,18 @@ class ProteinMPNNHandler(AbstractModel):
                 designed_proteins = args.query_model.proteins
                 for chain_id, seq in zip(designed_chain_ids, designed_sequences):
                     p = designed_proteins[chain_id]
+                    original_sequence = p.sequence.decode()
+                    if len(seq) != len(original_sequence):
+                        if chain_id not in parsed_chain_sequences:
+                            raise ValueError(
+                                f"Missing parsed sequence for designed chain {chain_id}"
+                            )
+                        seq = restore_designed_sequence_to_original_length(
+                            original_sequence=original_sequence,
+                            parsed_sequence=parsed_chain_sequences[chain_id],
+                            designed_sequence=seq,
+                            chain_id=chain_id,
+                        )
                     p.sequence = seq.encode()
                     designed_proteins[chain_id] = p
                 # assemble final sequence
