@@ -126,8 +126,13 @@ class ProteinMPNNHandler(AbstractModel):
         )  # look for cif instead
 
         # retrieve query (could be CIF or PDB)
-        with self.fs.open(f"{self.fs_root}/{args.query_path}") as f:
-            query_content = f.read()
+        if "://" in args.query_path:
+            fs, path = fsspec.core.url_to_fs(args.query_path)
+            with fs.open(path) as f:
+                query_content = f.read()
+        else:
+            with self.fs.open(f"{self.fs_root}/{args.query_path}") as f:
+                query_content = f.read()
 
         # if getting from design, replace mmcif with query.cif
         args.query_path = args.query_path.replace(
