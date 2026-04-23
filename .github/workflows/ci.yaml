@@ -1,0 +1,37 @@
+name: Build and deploy
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, edited, reopened, synchronize]
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: OpenProteinAI/devops/.github/workflows/release.yaml@main
+    secrets: inherit
+    permissions:
+      contents: write
+      pull-requests: write
+
+  ci:
+    needs: release
+    if: always() && !cancelled() && github.event.pull_request.draft != true
+    uses: OpenProteinAI/devops/.github/workflows/ci.yaml@main
+    secrets: inherit
+    # Uncomment and customize for repos with non-default build paths:
+    # with:
+    #   build-path: "services/api"
+    #   dockerfile-path: "Dockerfile.prod"
+    #   image-name: "openprotein/my-service"
+    #   skip-soci: false
+    #   skip-scan: false
+    #   skip-deploy: false
+    with:
+      release-tag: ${{ needs.release.outputs.tag || '' }}
