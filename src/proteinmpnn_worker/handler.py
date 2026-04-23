@@ -178,9 +178,13 @@ class ProteinMPNNHandler(AbstractModel):
             bufsize=1,  # Line-buffered
         )
         assert parse_proc.stdout is not None
+        parse_output_lines: list[str] = []
         for line in parse_proc.stdout:
-            self.logger.info(f"[{args.id}] {line.rstrip()}")
-        assert parse_proc.wait() == 0, "parse call failed"
+            line = line.rstrip()
+            self.logger.info(f"[{args.id}] {line}")
+            parse_output_lines.append(line)
+        if parse_proc.wait() != 0:
+            raise RuntimeError(self._format_subprocess_failure(parse_output_lines, parse_proc.returncode, "parse_multiple_chains"))
 
         parsed_chain_lengths = load_parsed_chain_lengths(result_dir / "parsed_pdbs.jsonl")
         self.logger.info(
@@ -252,9 +256,13 @@ class ProteinMPNNHandler(AbstractModel):
                 bufsize=1,
             )
             assert assign_proc.stdout is not None
+            assign_output_lines: list[str] = []
             for line in assign_proc.stdout:
-                self.logger.info(f"[{args.id}] {line.rstrip()}")
-            assert assign_proc.wait() == 0, "assign call failed"
+                line = line.rstrip()
+                self.logger.info(f"[{args.id}] {line}")
+                assign_output_lines.append(line)
+            if assign_proc.wait() != 0:
+                raise RuntimeError(self._format_subprocess_failure(assign_output_lines, assign_proc.returncode, "assign_fixed_chains"))
 
         # run fix_pos
         if args.fixed_positions:
@@ -288,9 +296,13 @@ class ProteinMPNNHandler(AbstractModel):
                 bufsize=1,  # Line-buffered
             )
             assert fix_pos_proc.stdout is not None
+            fix_pos_output_lines: list[str] = []
             for line in fix_pos_proc.stdout:
-                self.logger.info(f"[{args.id}] {line.rstrip()}")
-            assert fix_pos_proc.wait() == 0, "fix_pos call failed"
+                line = line.rstrip()
+                self.logger.info(f"[{args.id}] {line}")
+                fix_pos_output_lines.append(line)
+            if fix_pos_proc.wait() != 0:
+                raise RuntimeError(self._format_subprocess_failure(fix_pos_output_lines, fix_pos_proc.returncode, "make_fixed_positions_dict"))
 
         # run tie_pos
         if args.tie_positions:
@@ -324,9 +336,13 @@ class ProteinMPNNHandler(AbstractModel):
                 bufsize=1,  # Line-buffered
             )
             assert tie_pos_proc.stdout is not None
+            tie_pos_output_lines: list[str] = []
             for line in tie_pos_proc.stdout:
-                self.logger.info(f"[{args.id}] {line.rstrip()}")
-            assert tie_pos_proc.wait() == 0, "tie_pos call failed"
+                line = line.rstrip()
+                self.logger.info(f"[{args.id}] {line}")
+                tie_pos_output_lines.append(line)
+            if tie_pos_proc.wait() != 0:
+                raise RuntimeError(self._format_subprocess_failure(tie_pos_output_lines, tie_pos_proc.returncode, "make_tied_positions_dict"))
         return args, result_dir
 
     def compute(self, data: tuple[ProteinMPNNArgs, Path]) -> Iterator:
@@ -435,11 +451,33 @@ class ProteinMPNNHandler(AbstractModel):
             bufsize=1,  # Line-buffered
         )
         assert ProteinMPNN_proc.stdout is not None
+        pmpnn_output_lines: list[str] = []
         for line in ProteinMPNN_proc.stdout:
-            self.logger.info(f"[{args.id}] {line.rstrip()}")
-        assert ProteinMPNN_proc.wait() == 0, "ProteinMPNN call failed"
+            line = line.rstrip()
+            self.logger.info(f"[{args.id}] {line}")
+            pmpnn_output_lines.append(line)
+        if ProteinMPNN_proc.wait() != 0:
+            raise RuntimeError(self._format_subprocess_failure(pmpnn_output_lines, ProteinMPNN_proc.returncode, "ProteinMPNN"))
         # output dir from ProteinMPNN docs
         yield result_dir, args
+
+    @staticmethod
+    def _format_subprocess_failure(output_lines: list[str], returncode: int, label: str = "subprocess") -> str:
+        # Scan from the end for the last Python traceback block; fall back to the tail of output.
+        tb_start: int | None = None
+        for idx in range(len(output_lines) - 1, -1, -1):
+            if output_lines[idx].lstrip().startswith("Traceback (most recent call last):"):
+                tb_start = idx
+                break
+        if tb_start is not None:
+            snippet = "\n".join(output_lines[tb_start:])
+            last_line = next(
+                (ln for ln in reversed(output_lines[tb_start:]) if ln.strip()),
+                "",
+            )
+            return f"{label} exited with code {returncode}: {last_line}\n{snippet}"
+        tail = "\n".join(output_lines[-50:])
+        return f"{label} exited with code {returncode}; no traceback found. Last output:\n{tail}"
 
     def postprocess(self, output: tuple[Path, ProteinMPNNArgs]) -> list:
         result_dir, args = output
