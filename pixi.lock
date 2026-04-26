@@ -52,7 +52,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/31/b4/b9b800c45527aadd64d5b442f9b932b00648617eb5d63d2c7a6587b7cafc/jmespath-1.0.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
+      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-triton&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/0d/e2/9baffdae21a76f77ef8447f1a05a96ec4bc0a24dae08767abc0a2fe680b8/multidict-6.7.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
@@ -134,7 +134,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/31/b4/b9b800c45527aadd64d5b442f9b932b00648617eb5d63d2c7a6587b7cafc/jmespath-1.0.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9a/81/7e4e08678a1f98521201c3079f77db69fb552acd56067661f8c2f534a718/markupsafe-3.0.3-cp312-cp312-macosx_11_0_arm64.whl
-      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
+      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-triton&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/b3/93/c4f67a436dd026f2e780c433277fff72be79152894d9fc36f44569cab1a6/multidict-6.7.0-cp312-cp312-macosx_11_0_arm64.whl
@@ -155,7 +155,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f9/3f/d9dd692199e3b3aab2e4e4dd948abd0f790d9ded8cd10cbaae276a898434/tomli-2.3.0-cp312-cp312-macosx_11_0_arm64.whl
-      - pypi: https://download.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
+      - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/d0/30/dc54f88dd4a2b5dc8a0279bdd7270e735851848b762aeb1c1184ed1f6b14/tqdm-4.67.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/18/67/36e9267722cc04a6b9f15c7f3441c2363321a3ea07da7ae0c0707beb2a9c/typing_extensions-4.15.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/dc/9b/47798a6c91d8bdb567fe2698fe81e0c6b7cb7ef4d13da4114b41d239f65d/typing_inspection-0.4.2-py3-none-any.whl
@@ -230,7 +230,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e7/e7/80988e32bf6f73919a113473a604f5a8f09094de312b9d52b79c2df7612b/jupyter_core-5.9.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/af/33/ee4519fa02ed11a94aef9559552f3b17bb863f2ecfe1a35dc7f548cde231/matplotlib_inline-0.2.1-py3-none-any.whl
-      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
+      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-triton&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/0d/e2/9baffdae21a76f77ef8447f1a05a96ec4bc0a24dae08767abc0a2fe680b8/multidict-6.7.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
@@ -344,7 +344,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e7/e7/80988e32bf6f73919a113473a604f5a8f09094de312b9d52b79c2df7612b/jupyter_core-5.9.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9a/81/7e4e08678a1f98521201c3079f77db69fb552acd56067661f8c2f534a718/markupsafe-3.0.3-cp312-cp312-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/af/33/ee4519fa02ed11a94aef9559552f3b17bb863f2ecfe1a35dc7f548cde231/matplotlib_inline-0.2.1-py3-none-any.whl
-      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
+      - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-triton&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
       - pypi: https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/b3/93/c4f67a436dd026f2e780c433277fff72be79152894d9fc36f44569cab1a6/multidict-6.7.0-cp312-cp312-macosx_11_0_arm64.whl
@@ -378,7 +378,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852e2ec9b22edecf1daa58175c090266e9f6c64afcd81d91/stack_data-0.6.3-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f9/3f/d9dd692199e3b3aab2e4e4dd948abd0f790d9ded8cd10cbaae276a898434/tomli-2.3.0-cp312-cp312-macosx_11_0_arm64.whl
-      - pypi: https://download.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
+      - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/ab/a9/e94a9d5224107d7ce3cc1fab8d5dc97f5ea351ccc6322ee4fb661da94e35/tornado-6.5.4-cp39-abi3-macosx_10_9_universal2.whl
       - pypi: https://files.pythonhosted.org/packages/d0/30/dc54f88dd4a2b5dc8a0279bdd7270e735851848b762aeb1c1184ed1f6b14/tqdm-4.67.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/00/c0/8f5d070730d7836adc9c9b6408dec68c6ced86b304a9b26a14df072a6e8c/traitlets-5.14.3-py3-none-any.whl
@@ -1201,7 +1201,7 @@ packages:
   - notebook ; extra == 'test'
   - pytest ; extra == 'test'
   requires_python: '>=3.9'
-- pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core&rev=40e463f51b42eb25b7b053147853e42ca953590d#40e463f51b42eb25b7b053147853e42ca953590d
+- pypi: git+https://github.com/OpenProteinAI/modelinterface?subdirectory=packages%2Fmodel-core#40e463f51b42eb25b7b053147853e42ca953590d
   name: model-core
   version: 0.1.dev600+g40e463f51
   requires_dist:
@@ -1693,7 +1693,7 @@ packages:
 - pypi: ./
   name: proteinmpnn-worker
   version: 0.1.0
-  sha256: 29b21cc219bdd1582378460c75421716e2efece80659635bbbdfaf58d90add76
+  sha256: 53536d32242cd831620428b3781684a36cab1646a5c63c7386de0fbe14cdbf35
   requires_dist:
   - gemmi>=0.7.3,<0.8
   - model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton
@@ -2077,9 +2077,10 @@ packages:
   version: 2.3.0
   sha256: 73ee0b47d4dad1c5e996e3cd33b8a76a50167ae5f96a2607cbe8cc773506ab22
   requires_python: '>=3.8'
-- pypi: https://download.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
+- pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.9.1-cp312-none-macosx_11_0_arm64.whl
   name: torch
   version: 2.9.1
+  sha256: 287242dd1f830846098b5eca847f817aa5c6015ea57ab4c1287809efea7b77eb
   requires_dist:
   - filelock
   - typing-extensions>=4.10.0
