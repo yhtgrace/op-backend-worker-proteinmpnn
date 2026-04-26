@@ -257,9 +257,13 @@ def main(args):
                         log_probs = model(X, S, mask, chain_M*chain_M_pos, residue_idx, chain_encoding_all, randn_1)
                         mask_for_loss = mask*chain_M*chain_M_pos
                         scores = _scores(S, log_probs, mask_for_loss)
+                        if args.score_as_log_likelihood:
+                            scores = -scores * mask_for_loss.sum(dim=-1)
                         native_score = scores.cpu().data.numpy()
                         native_score_list.append(native_score)
                         global_scores = _scores(S, log_probs, mask)
+                        if args.score_as_log_likelihood:
+                            global_scores = -global_scores * mask.sum(dim=-1)
                         global_native_score = global_scores.cpu().data.numpy()
                         global_native_score_list.append(global_native_score)
                     native_score = np.concatenate(native_score_list, 0)
@@ -310,8 +314,12 @@ def main(args):
                 log_probs = model(X, S, mask, chain_M*chain_M_pos, residue_idx, chain_encoding_all, randn_1)
                 mask_for_loss = mask*chain_M*chain_M_pos
                 scores = _scores(S, log_probs, mask_for_loss) #score only the redesigned part
+                if args.score_as_log_likelihood:
+                    scores = -scores * mask_for_loss.sum(dim=-1)
                 native_score = scores.cpu().data.numpy()
                 global_scores = _scores(S, log_probs, mask) #score the whole structure-sequence
+                if args.score_as_log_likelihood:
+                    global_scores = -global_scores * mask.sum(dim=-1)
                 global_native_score = global_scores.cpu().data.numpy()
                 # Generate some sequences
                 ali_file = base_folder + '/seqs/' + batch_clones[0]['name'] + '.fa'
@@ -334,9 +342,13 @@ def main(args):
                             log_probs = model(X, S_sample, mask, chain_M*chain_M_pos, residue_idx, chain_encoding_all, randn_2, use_input_decoding_order=True, decoding_order=sample_dict["decoding_order"])
                             mask_for_loss = mask*chain_M*chain_M_pos
                             scores = _scores(S_sample, log_probs, mask_for_loss)
+                            if args.score_as_log_likelihood:
+                                scores = -scores * mask_for_loss.sum(dim=-1)
                             scores = scores.cpu().data.numpy()
-                            
+
                             global_scores = _scores(S_sample, log_probs, mask) #score the whole structure-sequence
+                            if args.score_as_log_likelihood:
+                                global_scores = -global_scores * mask.sum(dim=-1)
                             global_scores = global_scores.cpu().data.numpy()
                             
                             all_probs_list.append(sample_dict["probs"].cpu().data.numpy())
@@ -434,6 +446,7 @@ if __name__ == "__main__":
 
     argparser.add_argument("--score_only", type=int, default=0, help="0 for False, 1 for True; score input backbone-sequence pairs")
     argparser.add_argument("--path_to_fasta", type=str, default="", help="score provided input sequence in a fasta format; e.g. GGGGGG/PPPPS/WWW for chains A, B, C sorted alphabetically and separated by /")
+    argparser.add_argument("--score_as_log_likelihood", type=int, default=0, help="0 (default): score = mean NLL per residue, averaged over the loss mask (upstream behavior). 1: score = -mean_NLL * mask.sum(-1), i.e. total log-likelihood over the loss mask. Applies to both score_only npz output and generate-branch FASTA headers (score and global_score). Added by openproteinai/proteinmpnn-worker; not upstream.")
 
 
     argparser.add_argument("--conditional_probs_only", type=int, default=0, help="0 for False, 1 for True; output conditional probabilities p(s_i given the rest of the sequence and backbone)")    

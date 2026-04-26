@@ -48,6 +48,7 @@ FROM build AS run
 
 COPY models /app/models
 COPY --from=stub-build /app/python_backend/build/triton_python_backend_stub /app/models/proteinmpnn
+COPY vendor /app/vendor
 
 # need nginx for the cloudevent headers to return
 RUN pixi global install nginx

@@ -39,6 +39,7 @@ echo "Clone repos" && \
     git clone https://github.com/dauparas/ProteinMPNN.git && cd ProteinMPNN && \
     git checkout 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57 && \
     cd .. && \
+    cp vendor/proteinmpnn/protein_mpnn_run.py ProteinMPNN/protein_mpnn_run.py && \
 echo "Starting triton" && \
     tritonserver \
     --model-repository=$PWD/models
@@ -61,6 +62,7 @@ echo "Clone repos" && \
     git clone https://github.com/dauparas/ProteinMPNN.git && cd ProteinMPNN && \
     git checkout 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57 && \
     cd .. && \
+    cp vendor/proteinmpnn/protein_mpnn_run.py ProteinMPNN/protein_mpnn_run.py && \
 echo "Starting triton" && \
 watchfiles \
     --sigkill-timeout 10 \

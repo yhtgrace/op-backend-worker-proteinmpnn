@@ -389,6 +389,11 @@ class ProteinMPNNHandler(AbstractModel):
                 "1",
             ]
         pmpnn_command += ["--num_seq_per_target", str(args.n_sequences)]
+        # Flag added by our vendored protein_mpnn_run.py overlay; makes
+        # ProteinMPNN emit total log-likelihoods over its actual loss mask
+        # instead of mean NLL/L (which would require reverse-engineering
+        # the mask in postprocess).
+        pmpnn_command += ["--score_as_log_likelihood", "1"]
         pmpnn_command += ["--sampling_temp", str(args.temperature)]
         if args.chains_to_design:
             pmpnn_command += [
@@ -488,12 +493,10 @@ class ProteinMPNNHandler(AbstractModel):
                 npz_filepath = (
                     result_dir / "score_only" / f"{args.job_id}_fasta_{i}.npz"
                 )
-                # ProteinMPNN's `score` is mean negative log-likelihood per
-                # designed residue (NLL / L). Convert back to total log
-                # likelihood so larger (closer to zero) is better.
-                scored_length = len(sequence.replace(":", "").replace("/", ""))
-                nll_per_residue = np.load(str(npz_filepath))["score"]
-                log_likelihoods = -nll_per_residue * scored_length
+                # `score` is the total log-likelihood over the loss mask
+                # (mask*chain_M*chain_M_pos), produced by ProteinMPNN with
+                # --score_as_log_likelihood 1. Larger (closer to zero) is better.
+                log_likelihoods = np.load(str(npz_filepath))["score"]
                 scores = ",".join(str(ll) for ll in log_likelihoods)
                 results.append(
                     SequenceResult(
@@ -533,11 +536,10 @@ class ProteinMPNNHandler(AbstractModel):
                     k.strip(): v.strip()
                     for k, v in (part.split("=", 1) for part in header.split(","))
                 }
-                # ProteinMPNN's `score` is mean negative log-likelihood per
-                # designed residue. The FASTA contains designed-only positions
-                # per chain, so their summed length equals the loss-mask size.
-                designed_residue_count = sum(len(s) for s in designed_sequences)
-                log_likelihood = -float(metadata["score"]) * designed_residue_count
+                # `score` is the total log-likelihood over the loss mask,
+                # produced by ProteinMPNN with --score_as_log_likelihood 1.
+                # Larger (closer to zero) is better.
+                log_likelihood = float(metadata["score"])
                 assert len(designed_chain_ids) == len(designed_sequences)
                 assert args.query_model is not None
                 designed_proteins = args.query_model.proteins
