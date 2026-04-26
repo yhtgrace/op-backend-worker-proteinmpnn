@@ -161,6 +161,7 @@ class ProteinMPNNHandler(AbstractModel):
         parse_command = [
             "pixi",
             "run",
+            "--frozen",
             "python",
             "ProteinMPNN/helper_scripts/parse_multiple_chains.py",
             "--input_path",
@@ -239,6 +240,7 @@ class ProteinMPNNHandler(AbstractModel):
             assign_command = [
                 "pixi",
                 "run",
+                "--frozen",
                 "python",
                 "ProteinMPNN/helper_scripts/assign_fixed_chains.py",
                 "--input_path",
@@ -275,6 +277,7 @@ class ProteinMPNNHandler(AbstractModel):
             fix_pos_command = [
                 "pixi",
                 "run",
+                "--frozen",
                 "python",
                 "ProteinMPNN/helper_scripts/make_fixed_positions_dict.py",
                 "--input_path",
@@ -315,6 +318,7 @@ class ProteinMPNNHandler(AbstractModel):
             tie_pos_command = [
                 "pixi",
                 "run",
+                "--frozen",
                 "python",
                 "ProteinMPNN/helper_scripts/make_tied_positions_dict.py",
                 "--input_path",
@@ -350,6 +354,7 @@ class ProteinMPNNHandler(AbstractModel):
         pmpnn_command = [
             "pixi",
             "run",
+            "--frozen",
             "python",
             "ProteinMPNN/protein_mpnn_run.py",
             "--jsonl_path",
