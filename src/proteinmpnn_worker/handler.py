@@ -488,8 +488,13 @@ class ProteinMPNNHandler(AbstractModel):
                 npz_filepath = (
                     result_dir / "score_only" / f"{args.job_id}_fasta_{i}.npz"
                 )
-                scores = np.load(str(npz_filepath))["score"]
-                scores = ",".join([str(score) for score in scores])
+                # ProteinMPNN's `score` is mean negative log-likelihood per
+                # designed residue (NLL / L). Convert back to total log
+                # likelihood so larger (closer to zero) is better.
+                scored_length = len(sequence.replace(":", "").replace("/", ""))
+                nll_per_residue = np.load(str(npz_filepath))["score"]
+                log_likelihoods = -nll_per_residue * scored_length
+                scores = ",".join(str(ll) for ll in log_likelihoods)
                 results.append(
                     SequenceResult(
                         model_id=self.model_id,
@@ -528,6 +533,11 @@ class ProteinMPNNHandler(AbstractModel):
                     k.strip(): v.strip()
                     for k, v in (part.split("=", 1) for part in header.split(","))
                 }
+                # ProteinMPNN's `score` is mean negative log-likelihood per
+                # designed residue. The FASTA contains designed-only positions
+                # per chain, so their summed length equals the loss-mask size.
+                designed_residue_count = sum(len(s) for s in designed_sequences)
+                log_likelihood = -float(metadata["score"]) * designed_residue_count
                 assert len(designed_chain_ids) == len(designed_sequences)
                 assert args.query_model is not None
                 designed_proteins = args.query_model.proteins
@@ -558,7 +568,7 @@ class ProteinMPNNHandler(AbstractModel):
                     GenerateResult(
                         model_id=self.model_id,
                         sequence=sequence,
-                        output=metadata["score"],
+                        output=str(log_likelihood),
                         output_type="generate",
                         prefix=f"{args.job_id}/{args.start_index + i//2}",
                     )
