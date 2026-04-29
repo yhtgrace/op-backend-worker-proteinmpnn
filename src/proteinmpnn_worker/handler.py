@@ -83,6 +83,21 @@ class ProteinMPNNHandler(AbstractModel):
             if x_positions:
                 chains_with_x[chain_id] = fixed_positions
 
+        # Reject inputs that would silently fall through to a full-complex
+        # redesign: no X residues to mark designable positions, and the caller
+        # didn't explicitly opt into redesigning specific chains.
+        if (
+            args.output_type == "generate"
+            and not chains_with_x
+            and args.chains_to_design is None
+        ):
+            raise ValueError(
+                "No designable positions found: input structure has no "
+                "X-masked residues and chains_to_design was not provided. "
+                "Mark designable positions with X in the input sequence, or "
+                "pass chains_to_design explicitly."
+            )
+
         # Set defaults only if not already provided
         if args.chains_to_design is None and chains_with_x:
             args.chains_to_design = list(chains_with_x.keys())
