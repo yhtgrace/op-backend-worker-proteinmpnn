@@ -3,7 +3,6 @@ authors = [{ name = "Mark Gee", email = "markgee@openprotein.ai" }]
 version = "0.1.0"
 dependencies = [
   "gemmi>=0.7.3,<0.8",
-  "model-triton @ git+https://github.com/OpenProteinAI/modelinterface@40e463f51b42eb25b7b053147853e42ca953590d#subdirectory=packages/model-triton",
   "openprotein-python @ git+https://github.com/OpenProteinAI/openprotein-python-private@b5c743f0daeab7d658a10ec272ce1cd87ae5e029"
 ]
 name = "proteinmpnn-worker"
@@ -22,6 +21,9 @@ platforms = ["linux-64", "osx-arm64"]
 
 [tool.pixi.pypi-dependencies]
 proteinmpnn-worker = { path = ".", editable = true }
+# protwork serving library (brought in for the InferenceMethod/router migration;
+# Phase 8 finalizes the prod/dev split + pins the git tag like backend-worker-poet).
+protwork = { path = "../backend-library-protwork", editable = true, extras = ["litserve"] }
 
 [tool.pixi.target.osx-arm64.pypi-dependencies]
 torch = { version = ">=2.7.0", index = "https://download.pytorch.org/whl/cpu" }
@@ -75,4 +77,7 @@ watchfiles \
 [tool.pytest.ini_options]
 pythonpath = [
   ".",
+]
+markers = [
+  "slow: heavy native-inference tests on large multichain structures (run via the ProteinMPNN clone; skip with -m 'not slow')",
 ]

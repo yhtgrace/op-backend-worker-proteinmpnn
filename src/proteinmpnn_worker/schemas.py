@@ -4,6 +4,7 @@ from inspect import signature
 from typing import Dict, List, Literal, Optional, Set
 
 from openprotein import MolecularComplex
+from protwork.utils.types import FactoryDataclass
 
 
 class ModelName(Enum):
@@ -87,3 +88,207 @@ class ProteinMPNNArgs:
         native_args = {name: val for name, val in kwargs.items() if name in cls_fields}
 
         return cls(**native_args)
+
+
+# ---------------------------------------------------------------------------
+# Design A (issue #337): fully-qualified, ESM-style model ids + split schemas.
+#
+# NOTE: ``ProteinMPNNArgs`` above is the LEGACY monolithic schema still imported by
+# the legacy ``handler.py``; it is removed when that handler is deleted (Phase 7).
+# The router (Phase 5+) registers two methods, each with its own schema below.
+#
+# The model variant lives in ``model_id`` (and the storage-key path), NOT in the
+# ``params_id`` hash. ``parse_model_id`` maps an id -> (model_name, ca_only, soluble);
+# ``build_model_id`` is the inverse, used by the legacy-envelope shim to translate the
+# current dispatcher's model_name/ca_only/soluble_model fields into a model_id.
+# ---------------------------------------------------------------------------
+
+DEFAULT_VANILLA_VERSION = "v_48_020"
+DEFAULT_SOLUBLE_VERSION = "v_48_020"
+
+_VANILLA_VERSIONS = {"v_48_002", "v_48_010", "v_48_020", "v_48_030"}
+_SOLUBLE_VERSIONS = {"v_48_010", "v_48_020"}
+_CA_VERSIONS = {"v_48_002", "v_48_010", "v_48_020"}
+
+MODEL_ID_ALIASES = {
+    "proteinmpnn": f"proteinmpnn_{DEFAULT_VANILLA_VERSION}",
+    "solublempnn": f"solublempnn_{DEFAULT_SOLUBLE_VERSION}",
+}
+
+
+def parse_model_id(model_id: str) -> tuple[str, bool, bool]:
+    """Resolve a fully-qualified ``model_id`` -> ``(model_name, ca_only, soluble_model)``.
+
+    Accepts the back-compat aliases ``proteinmpnn``/``solublempnn`` (→ default version).
+    Validates the version is offered for that family (raises otherwise).
+    """
+    mid = MODEL_ID_ALIASES.get(model_id, model_id)
+    if mid.startswith("proteinmpnn_ca_"):
+        version, ca_only, soluble, allowed = mid[len("proteinmpnn_ca_"):], True, False, _CA_VERSIONS
+    elif mid.startswith("solublempnn_"):
+        version, ca_only, soluble, allowed = mid[len("solublempnn_"):], False, True, _SOLUBLE_VERSIONS
+    elif mid.startswith("proteinmpnn_"):
+        version, ca_only, soluble, allowed = mid[len("proteinmpnn_"):], False, False, _VANILLA_VERSIONS
+    else:
+        raise ValueError(f"Unknown ProteinMPNN model_id: {model_id!r}")
+    if version not in allowed:
+        raise ValueError(
+            f"model_id {model_id!r}: version {version!r} not available for this family "
+            f"(allowed: {sorted(allowed)})"
+        )
+    return version, ca_only, soluble
+
+
+def build_model_id(model_name: str, *, ca_only: bool = False, soluble: bool = False) -> str:
+    """Inverse of :func:`parse_model_id` (legacy shim: variant fields -> model_id)."""
+    if ca_only and soluble:
+        raise ValueError("ca_only + soluble_model is not a valid ProteinMPNN variant")
+    if ca_only:
+        return f"proteinmpnn_ca_{model_name}"
+    if soluble:
+        return f"solublempnn_{model_name}"
+    return f"proteinmpnn_{model_name}"
+
+
+def _reject_chains_fixed(obj: "ProteinMPNNScoreInputs | ProteinMPNNGenerateInputs") -> None:
+    """Design A: chains/fixed are inferred from X — reject if a request sends them."""
+    if obj.chains_to_design is not None or obj.fixed_positions is not None:
+        raise ValueError(
+            "chains_to_design / fixed_positions must not be passed explicitly; ProteinMPNN "
+            "infers designable positions from X-masked residues in the query. Mark designable "
+            "positions with X in the input sequence."
+        )
+
+
+def _filtered_from_kwargs(cls, kwargs):
+    fields = {f for f in signature(cls).parameters}
+    return cls(**{k: v for k, v in kwargs.items() if k in fields})
+
+
+# Generate-only sampling/conditioning params (and backbone_noise) that don't apply to
+# score — score is deterministic (fixed seed=42, no sampling, no backbone noise) over
+# the structure's designable positions. #337 assigns rejecting these to the service; we
+# also reject them in the worker (the trust-boundary backstop in the validation ladder).
+# Detected on the RAW kwargs before FactoryDataclass drops unknown keys; genuinely
+# unknown keys are still dropped (forward-compat). n_sequences/start_index are batch
+# controls the dispatcher may attach, so they're dropped silently, not rejected.
+_SCORE_FORBIDDEN_ARGS = frozenset({
+    "temperature", "backbone_noise",
+    "omit_aas_global", "omit_aas_per_chain_position",
+    "aa_bias_global", "aa_bias_per_position",
+    "pssm", "pssm_multi", "pssm_threshold", "pssm_log_odds", "pssm_bias",
+    "tie_positions",
+})
+
+
+def _reject_score_only_args(kwargs: dict) -> None:
+    bad = sorted(_SCORE_FORBIDDEN_ARGS & set(kwargs))
+    if bad:
+        raise ValueError(
+            f"{bad} are generate-only sampling parameters and do not apply to a score "
+            f"request — score is deterministic over the structure's designable positions "
+            f"(fixed seed, no sampling, no backbone noise). Remove them."
+        )
+
+
+# Args the dispatcher's REST struct still carries but the worker does NOT support:
+# - backbone_noise never functioned in the legacy worker (never forwarded; fixed at 0).
+# - probabilities_output_mode (conditional/unconditional/per-position probs) is a
+#   distinct operation (probability matrices, not sequence design) that was never wired;
+#   if needed it should be its own InferenceMethod, not a generate flag.
+# Rejected rather than silently dropped so a REST caller gets a clear signal.
+_GENERATE_UNSUPPORTED_ARGS = frozenset({"backbone_noise", "probabilities_output_mode"})
+
+
+def _reject_generate_unsupported_args(kwargs: dict) -> None:
+    bad = sorted(_GENERATE_UNSUPPORTED_ARGS & set(kwargs))
+    if bad:
+        raise ValueError(
+            f"{bad} are not supported by the ProteinMPNN worker — backbone_noise is fixed "
+            f"at 0 (deterministic backbone), and probability-output modes are a separate "
+            f"operation that is not implemented. Remove them."
+        )
+
+
+@dataclass(kw_only=True)
+class ProteinMPNNScoreInputs(FactoryDataclass):
+    """Inputs for a ``score`` request.
+
+    Sampling-only args (temperature/omit/bias/pssm/tie) are intentionally NOT fields —
+    they can't change the score and are dropped by ``from_kwargs`` (the dispatcher
+    rejects them on score). ``seed`` is forced to the score seed in the method; the
+    field only records what was sent. ``chains_to_design``/``fixed_positions`` are
+    declared solely to reject them (Design A).
+    """
+
+    query_path: str
+    query_id: Optional[str] = None
+    model_id: str = "proteinmpnn"
+    sequences: Optional[List[str]] = None
+    id: str = ""
+    job_id: str = ""
+    seed: Optional[int] = None
+    chains_to_design: Optional[List[str]] = None
+    fixed_positions: Optional[List[List[int]]] = None
+
+    def __post_init__(self) -> None:
+        if not self.query_id:
+            raise ValueError("score requires query_id (params_id key)")
+        if not self.sequences:
+            raise ValueError("score requires non-empty sequences")
+        _reject_chains_fixed(self)
+
+    @classmethod
+    def from_dict(cls, **kwargs) -> "ProteinMPNNScoreInputs":
+        _reject_score_only_args(kwargs)  # check raw keys before unknowns are dropped
+        return super().from_dict(**kwargs)
+
+    @classmethod
+    def from_kwargs(cls, **kwargs) -> "ProteinMPNNScoreInputs":
+        _reject_score_only_args(kwargs)
+        return _filtered_from_kwargs(cls, kwargs)
+
+
+@dataclass(kw_only=True)
+class ProteinMPNNGenerateInputs(FactoryDataclass):
+    """Inputs for a ``generate`` request, including all sampling/conditioning args.
+
+    These generate-only args thread through ``conditioning.py`` into ``native.featurize``
+    / ``native.generate``. ``chains_to_design``/``fixed_positions`` are declared solely
+    to reject them (Design A).
+    """
+
+    query_path: str
+    query_id: Optional[str] = None
+    model_id: str = "proteinmpnn"
+    id: str = ""
+    job_id: str = ""
+    start_index: int = 0
+    n_sequences: int = 1
+    temperature: float = 0.1
+    seed: Optional[int] = None
+    omit_aas_global: Optional[List[str]] = None
+    omit_aas_per_chain_position: Optional[Dict[str, List[tuple[List[int], str]]]] = None
+    aa_bias_global: Optional[Dict[str, float]] = None
+    aa_bias_per_position: Optional[Dict[str, List[List[float]]]] = None
+    pssm: Optional[Dict[str, Dict[str, List[float]]]] = None
+    pssm_multi: float = 0.0
+    pssm_threshold: float = 0.0
+    pssm_log_odds: bool = False
+    pssm_bias: bool = False
+    tie_positions: Optional[List[List[int]]] = None
+    chains_to_design: Optional[List[str]] = None
+    fixed_positions: Optional[List[List[int]]] = None
+
+    def __post_init__(self) -> None:
+        _reject_chains_fixed(self)
+
+    @classmethod
+    def from_dict(cls, **kwargs) -> "ProteinMPNNGenerateInputs":
+        _reject_generate_unsupported_args(kwargs)  # raw keys before unknowns are dropped
+        return super().from_dict(**kwargs)
+
+    @classmethod
+    def from_kwargs(cls, **kwargs) -> "ProteinMPNNGenerateInputs":
+        _reject_generate_unsupported_args(kwargs)
+        return _filtered_from_kwargs(cls, kwargs)

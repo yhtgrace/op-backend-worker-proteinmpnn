@@ -7,59 +7,14 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 
-def load_parsed_chain_lengths(parsed_pdbs_jsonl: Path) -> Dict[str, int]:
-    """Load chain lengths from parse_multiple_chains output."""
-    if not parsed_pdbs_jsonl.exists():
-        raise ValueError(f"Missing parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
+def chain_sequences_from_record(record: Dict[str, object]) -> Dict[str, str]:
+    """Extract ``{chain_id: sequence}`` from a parsed structure record.
 
-    first_record = None
-    for raw_line in parsed_pdbs_jsonl.read_text().splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        first_record = json.loads(line)
-        break
-
-    if first_record is None:
-        raise ValueError(f"Empty parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
-
-    chain_lengths: Dict[str, int] = {}
-    for key, value in first_record.items():
-        if not key.startswith("seq_chain_"):
-            continue
-        chain_id = key.removeprefix("seq_chain_")
-        if not isinstance(value, str):
-            raise ValueError(
-                f"Invalid parsed sequence for chain {chain_id}: expected string, got {type(value).__name__}"
-            )
-        chain_lengths[chain_id] = len(value)
-
-    if not chain_lengths:
-        raise ValueError(
-            f"Unable to infer chain lengths from parsed_pdbs.jsonl: {parsed_pdbs_jsonl}"
-        )
-
-    return chain_lengths
-
-
-def load_parsed_chain_sequences(parsed_pdbs_jsonl: Path) -> Dict[str, str]:
-    """Load parsed chain sequences from parse_multiple_chains output."""
-    if not parsed_pdbs_jsonl.exists():
-        raise ValueError(f"Missing parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
-
-    first_record = None
-    for raw_line in parsed_pdbs_jsonl.read_text().splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        first_record = json.loads(line)
-        break
-
-    if first_record is None:
-        raise ValueError(f"Empty parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
-
+    The record is the in-memory dict from ``native.parse_pdb`` (or one JSONL line
+    from the legacy parse step) — chains live under ``seq_chain_<id>`` keys.
+    """
     chain_sequences: Dict[str, str] = {}
-    for key, value in first_record.items():
+    for key, value in record.items():
         if not key.startswith("seq_chain_"):
             continue
         chain_id = key.removeprefix("seq_chain_")
@@ -70,11 +25,39 @@ def load_parsed_chain_sequences(parsed_pdbs_jsonl: Path) -> Dict[str, str]:
         chain_sequences[chain_id] = value
 
     if not chain_sequences:
-        raise ValueError(
-            f"Unable to infer chain sequences from parsed_pdbs.jsonl: {parsed_pdbs_jsonl}"
-        )
+        raise ValueError("Unable to infer chain sequences from parsed record (no seq_chain_* keys)")
 
     return chain_sequences
+
+
+def chain_lengths_from_record(record: Dict[str, object]) -> Dict[str, int]:
+    """Extract ``{chain_id: length}`` from a parsed structure record (see above)."""
+    return {chain_id: len(seq) for chain_id, seq in chain_sequences_from_record(record).items()}
+
+
+def _first_record(parsed_pdbs_jsonl: Path) -> Dict[str, object]:
+    if not parsed_pdbs_jsonl.exists():
+        raise ValueError(f"Missing parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
+    for raw_line in parsed_pdbs_jsonl.read_text().splitlines():
+        line = raw_line.strip()
+        if line:
+            return json.loads(line)
+    raise ValueError(f"Empty parsed_pdbs.jsonl: {parsed_pdbs_jsonl}")
+
+
+def load_parsed_chain_lengths(parsed_pdbs_jsonl: Path) -> Dict[str, int]:
+    """Back-compat JSONL wrapper around :func:`chain_lengths_from_record`.
+
+    The native worker reads the parsed dict in memory; this Path-based loader
+    remains for the legacy JSONL path (and its test) and can be dropped once the
+    subprocess parse step is fully removed.
+    """
+    return chain_lengths_from_record(_first_record(parsed_pdbs_jsonl))
+
+
+def load_parsed_chain_sequences(parsed_pdbs_jsonl: Path) -> Dict[str, str]:
+    """Back-compat JSONL wrapper around :func:`chain_sequences_from_record`."""
+    return chain_sequences_from_record(_first_record(parsed_pdbs_jsonl))
 
 
 def _find_wildcard_subsequence(haystack: str, needle: str) -> int | None:

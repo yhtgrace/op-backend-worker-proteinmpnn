@@ -1,0 +1,23 @@
+{
+  "fixture": "6MRR.pdb",
+  "model": "v_48_020",
+  "seed": 37,
+  "device": "cpu",
+  "n_designed": 68,
+  "native_sequence": "GWSTELEKHREELKEFLKKEGITNVEIRIDNGRLEVRVEGGTERLKRFLEELRQKLEKKGYTVDIKIE",
+  "score_candidate_native_seq": -98.8485,
+  "generate": [
+    {
+      "seq": "GSDPELEKYIKKLKKFLKEKGINNVKIKVENGELTIEMKGATEEVKKFLEKLKKELEKKGYKVNIKIY",
+      "score": -65.5365,
+      "global_score": -65.5365,
+      "seq_recovery": 0.5294
+    },
+    {
+      "seq": "GTDPELEKYVKELNAFLKKEGITNVKIEVKDGTLTITTNGASEKLKKFLAELEKELKAKGYKVNITIK",
+      "score": -65.8993,
+      "global_score": -65.8993,
+      "seq_recovery": 0.5147
+    }
+  ]
+}
